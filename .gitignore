@@ -49,6 +49,7 @@ Plugins/*/Binaries/*
 
 # Builds
 Build/*
+Packaged/*
 
 # Whitelist PakBlacklist-<BuildConfiguration>.txt files
 !Build/*/
@@ -86,3 +87,4 @@ ignore.conf
 .ignore
 .vscode/
 *.code-workspace
+.renom/
