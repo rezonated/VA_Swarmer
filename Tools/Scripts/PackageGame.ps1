@@ -18,6 +18,7 @@ Write-Host "============================================="
     -project="$uprojectPath" `
     -platform=Win64 `
     "-clientconfig=$Config" `
+    -build `
     -cook `
     -stage `
     -package `
