@@ -1,6 +1,6 @@
-# Starter Project (Blueprint)
+# Starter Project (Mobile)
 
-A [Blueprint](https://dev.epicgames.com/documentation/en-us/unreal-engine/blueprints-visual-scripting-in-unreal-engine)-only Unreal Engine 5.7 project based on [daftsoftware/StarterProject](https://github.com/daftsoftware/StarterProject).
+A Blueprint-only Unreal Engine 5.7+ project based on [daftsoftware/StarterProject](https://github.com/daftsoftware/StarterProject).
 
 ## Changes from the original
 
@@ -15,5 +15,5 @@ A [Blueprint](https://dev.epicgames.com/documentation/en-us/unreal-engine/bluepr
    ```
    git clone --recurse-submodules <repo-url>
    ```
-2. Open `Starter.uproject` in Unreal Engine 5.7
+2. Open `VA_Base.uproject` in Unreal Engine 5.7+
 3. The ForwardRender plugin will auto-compile on first editor launch
