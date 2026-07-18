@@ -1,0 +1,3 @@
+[submodule "Plugins/ForwardRender"]
+	path = Plugins/ForwardRender
+	url = https://github.com/Vaei/ForwardRender
