@@ -17,7 +17,7 @@ Write-Host "============================================="
 & $uat BuildCookRun `
     -project="$uprojectPath" `
     -platform=Win64 `
-    -clientconfig=$Config `
+    "-clientconfig=$Config" `
     -cook `
     -stage `
     -package `
