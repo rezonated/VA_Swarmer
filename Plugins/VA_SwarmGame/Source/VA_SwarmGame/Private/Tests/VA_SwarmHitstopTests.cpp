@@ -81,4 +81,65 @@ bool FVA_SwarmHitstopMontageTimeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// The camera boom stays where it was while the pawn moves during a hold, and returns to its attached offset after it, also when the pawn
+// did not move
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVA_SwarmHitstopCameraBoomTest, "VA_Swarm.Game.Hitstop.CameraBoom", VA_SwarmGameTests::TestFlags)
+
+bool FVA_SwarmHitstopCameraBoomTest::RunTest(const FString& Parameters)
+{
+	USkeletalMesh* MeshAsset = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
+	if (!TestNotNull(TEXT("mannequin mesh"), MeshAsset))
+	{
+		return false;
+	}
+
+	UWorld* World = UWorld::CreateWorld(EWorldType::GamePreview, false);
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::GamePreview);
+	Context.SetCurrentWorld(World);
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+	World->GetWorldSettings()->NotifyBeginPlay();
+
+	AActor* Actor = World->SpawnActor<AActor>();
+	USkeletalMeshComponent* Mesh = NewObject<USkeletalMeshComponent>(Actor);
+	Mesh->SetSkeletalMesh(MeshAsset);
+	Actor->SetRootComponent(Mesh);
+	Mesh->RegisterComponent();
+	USceneComponent* Boom = NewObject<USceneComponent>(Actor);
+	Boom->SetupAttachment(Mesh);
+	Boom->SetRelativeLocation(FVector(0.0, 0.0, 50.0));
+	Boom->RegisterComponent();
+	UVA_SwarmHitstopComponent* Hitstop = NewObject<UVA_SwarmHitstopComponent>(Actor);
+	Hitstop->RegisterComponent();
+	Actor->SetActorLocation(FVector(1000.0, 2000.0, 0.0));
+
+	constexpr float DeltaTime = 1.f / 60.f;
+	auto TickUntilReleased = [World, Hitstop]()
+	{
+		for (int32 Frame = 0; Frame < 30 && Hitstop->IsHolding(); ++Frame)
+		{
+			++GFrameCounter;
+			World->Tick(LEVELTICK_All, DeltaTime);
+		}
+	};
+
+	Hitstop->Start(*Mesh, Boom, 0.06f);
+	Actor->SetActorLocation(FVector(1300.0, 2000.0, 0.0));
+	TestEqual(TEXT("the boom holds its world location"), Boom->GetComponentLocation(), FVector(1000.0, 2000.0, 50.0));
+	TickUntilReleased();
+	TestFalse(TEXT("hitstop ended"), Hitstop->IsHolding());
+	TestEqual(TEXT("the boom follows again"), Boom->GetComponentLocation(), FVector(1300.0, 2000.0, 50.0));
+
+	Hitstop->Start(*Mesh, Boom, 0.06f);
+	TestEqual(TEXT("a hold without a move keeps the boom in place"), Boom->GetComponentLocation(), FVector(1300.0, 2000.0, 50.0));
+	TickUntilReleased();
+	TestEqual(TEXT("the boom is back at its offset"), Boom->GetRelativeLocation(), FVector(0.0, 0.0, 50.0));
+	Actor->SetActorLocation(FVector(1500.0, 2000.0, 0.0));
+	TestEqual(TEXT("the boom follows after a hold without a move"), Boom->GetComponentLocation(), FVector(1500.0, 2000.0, 50.0));
+
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
 #endif

@@ -28,9 +28,11 @@ void UVA_SwarmHitstopComponent::Start(USkeletalMeshComponent& Mesh, USceneCompon
 		{
 			HeldBoom = CameraBoom;
 			BoomRelativeLocation = CameraBoom->GetRelativeLocation();
-			const FVector World = CameraBoom->GetComponentLocation();
+			// An absolute component's relative location is its world location. Written directly, because SetWorldLocation sees a zero move
+			// here and keeps the attached offset, which then reads as a world location near the origin.
+			CameraBoom->SetRelativeLocation_Direct(CameraBoom->GetComponentLocation());
 			CameraBoom->SetUsingAbsoluteLocation(true);
-			CameraBoom->SetWorldLocation(World);
+			CameraBoom->UpdateComponentToWorld();
 		}
 		SetComponentTickEnabled(true);
 	}
@@ -61,8 +63,10 @@ void UVA_SwarmHitstopComponent::Release()
 	}
 	if (USceneComponent* Boom = HeldBoom.Get())
 	{
+		// Written directly for the same reason as in Start: when the pawn has not moved, SetRelativeLocation sees a zero move
+		Boom->SetRelativeLocation_Direct(BoomRelativeLocation);
 		Boom->SetUsingAbsoluteLocation(false);
-		Boom->SetRelativeLocation(BoomRelativeLocation);
+		Boom->UpdateComponentToWorld();
 	}
 	HeldMesh.Reset();
 	HeldBoom.Reset();
