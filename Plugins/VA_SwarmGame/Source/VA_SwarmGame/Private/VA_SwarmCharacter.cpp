@@ -9,6 +9,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "GameplayCueManager.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GAS/VA_SwarmAttributeSets.h"
@@ -17,6 +18,7 @@
 #include "VA_SwarmHitstop.h"
 #include "VA_SwarmPlayerState.h"
 #include "VA_SwarmPresentationSubsystem.h"
+#include "VA_SwarmTags.h"
 #include "VA_TracerComponent.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(VA_SwarmCharacter)
@@ -130,10 +132,20 @@ void AVA_SwarmCharacter::InitAbilityActorInfo()
 
 void AVA_SwarmCharacter::OnAnyTraceHit(UVA_TracerComponent& HitTracer, const FVA_TraceHit& Hit)
 {
-	// Hitstop plays on the attacker's own machine only
+	// Hitstop and the spark play on the attacker's own machine only. The spark plays for every enemy the sweep touches.
 	if (&HitTracer == Tracer && IsLocallyControlled())
 	{
-		Hitstop->Start(*GetMesh(), CameraBoom, UVA_SwarmGameSettings::Get().HitstopSeconds);
+		// One hitstop per swing. Root motion keeps moving the pawn while the boom holds, so a hold renewed by every hit in a crowd leaves the
+		// camera behind.
+		if (Hit.bFirstHitOfWindow)
+		{
+			Hitstop->Start(*GetMesh(), CameraBoom, UVA_SwarmGameSettings::Get().HitstopSeconds);
+		}
+
+		FGameplayCueParameters Spark;
+		Spark.Location = Hit.Hit.ImpactPoint;
+		Spark.Normal = Hit.Hit.ImpactNormal;
+		UGameplayCueManager::ExecuteGameplayCue_NonReplicated(this, VA_SwarmTags::Cue_Hit_Spark, Spark);
 	}
 }
 
