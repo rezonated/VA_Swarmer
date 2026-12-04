@@ -1,3 +1,6 @@
 [submodule "Plugins/ForwardRender"]
 	path = Plugins/ForwardRender
 	url = https://github.com/Vaei/ForwardRender
+[submodule "Plugins/VA_CombatPlugins"]
+	path = Plugins/VA_CombatPlugins
+	url = https://github.com/rezonated/VA_CombatPlugins
