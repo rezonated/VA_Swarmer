@@ -46,7 +46,7 @@ void FVA_SwarmHistory::BeginSnapshot(double Time)
 
 bool FVA_SwarmHistory::Sample(int32 Row, double Time, FVector2f& OutPosition) const
 {
-	if (NumWritten == 0 || Row < 0 || Row >= RowCount || SnapshotTimes[Newest] < SpawnTimes[Row])
+	if (NumWritten == 0 || Row < 0 || Row >= RowCount || SnapshotTimes[Newest] <= SpawnTimes[Row])
 	{
 		// No snapshot since this target spawned
 		return false;
@@ -69,7 +69,7 @@ bool FVA_SwarmHistory::Sample(int32 Row, double Time, FVector2f& OutPosition) co
 			return true;
 		}
 		const int32 After = SnapshotAt(Age - 1);
-		if (SnapshotTimes[Snapshot] < SpawnTimes[Row])
+		if (SnapshotTimes[Snapshot] <= SpawnTimes[Row])
 		{
 			// The row held another target then
 			OutPosition = Positions[After * RowCount + Row];

@@ -23,7 +23,8 @@ public:
 	void SetSpawnTime(int32 Row, double Time) { SpawnTimes[Row] = Time; }
 
 	// The row's position at Time, between the two snapshots around it. Times before the oldest snapshot or the spawn read the first snapshot
-	// after them, and times after the newest read the newest. False before the first snapshot.
+	// after them, and times after the newest read the newest. False before the first snapshot. A snapshot taken at the spawn time counts as
+	// before the spawn: the horde spawns fodder after the history processor's snapshot of the same frame.
 	bool Sample(int32 Row, double Time, FVector2f& OutPosition) const;
 
 private:

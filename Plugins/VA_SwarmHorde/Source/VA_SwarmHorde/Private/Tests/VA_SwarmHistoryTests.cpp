@@ -73,4 +73,30 @@ bool FVA_SwarmHistorySpawnClampTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Row 0 held a target in the snapshot at 0.1, and a new target spawned in it later in the same frame, so its spawn time is also 0.1. That
+// snapshot still holds the old target.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVA_SwarmHistorySpawnAtSnapshotTest, "VA_Swarm.Horde.History.SpawnAtSnapshotTime", VA_SwarmHordeTests::TestFlags)
+
+bool FVA_SwarmHistorySpawnAtSnapshotTest::RunTest(const FString& Parameters)
+{
+	FVA_SwarmHistory History;
+	History.Init(10, 1);
+	History.BeginSnapshot(0.0);
+	History.Write(0, FVector2f(-500.f, 0.f));
+	History.BeginSnapshot(0.1);
+	History.Write(0, FVector2f(-500.f, 0.f));
+	History.SetSpawnTime(0, 0.1);
+
+	FVector2f Position;
+	TestFalse(TEXT("the snapshot at the spawn time is the old target"), History.Sample(0, 0.05, Position));
+
+	History.BeginSnapshot(0.2);
+	History.Write(0, FVector2f(300.f, 0.f));
+	TestTrue(TEXT("sample"), History.Sample(0, 0.05, Position));
+	TestTrue(TEXT("before the spawn"), Position.Equals(FVector2f(300.f, 0.f), 0.01f));
+	History.Sample(0, 0.15, Position);
+	TestTrue(TEXT("between the spawn and its first snapshot"), Position.Equals(FVector2f(300.f, 0.f), 0.01f));
+	return true;
+}
+
 #endif
