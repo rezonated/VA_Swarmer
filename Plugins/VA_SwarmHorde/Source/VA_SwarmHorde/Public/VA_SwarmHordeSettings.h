@@ -36,6 +36,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Fodder")
 	float FodderRadius = 35.f;
 
+	// Half height of the capsule hits test against
+	UPROPERTY(Config, EditAnywhere, Category = "Fodder")
+	float FodderHalfHeight = 90.f;
+
 	UPROPERTY(Config, EditAnywhere, Category = "Fodder")
 	float SeparationRadius = 80.f;
 
@@ -124,6 +128,13 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Spawning")
 	int32 SpawnBatch = 50;
+
+	// Spawns per second for each living player, until VA.Swarm.MaxFodder fodder are alive
+	UPROPERTY(Config, EditAnywhere, Category = "Spawning")
+	float SpawnRatePerPlayer = 200.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Spawning")
+	int32 SpawnSeed = 1234;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Rendering")
 	TSoftObjectPtr<UNiagaraSystem> FodderSystem;

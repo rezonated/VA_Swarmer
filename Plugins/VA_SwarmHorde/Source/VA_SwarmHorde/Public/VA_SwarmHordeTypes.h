@@ -29,7 +29,26 @@ namespace VA_SwarmHorde
 
 	// Players the horde tracks at once
 	inline constexpr int32 MaxPlayers = 8;
+
+	// Elites the rewind history keeps rows for
+	inline constexpr int32 MaxElites = 32;
 } // namespace VA_SwarmHorde
+
+// Clip indices the fodder vertex animation reads
+namespace VA_SwarmClip
+{
+	inline constexpr uint8 Idle = 0;
+	inline constexpr uint8 Run = 1;
+	inline constexpr uint8 Windup = 2;
+	inline constexpr uint8 Attack = 3;
+	inline constexpr uint8 Flinch = 4;
+	inline constexpr uint8 FirstDeath = 5;
+	inline constexpr uint8 NumDeaths = 3;
+
+	// Bit 8 of a render feed clip value: the body flies on an arc from the hit direction. Bits 16 to 23 hold that direction.
+	inline constexpr int32 LaunchBit = 1 << 8;
+	inline constexpr int32 HitDirectionShift = 16;
+} // namespace VA_SwarmClip
 
 USTRUCT()
 struct VA_SWARMHORDE_API FVA_SwarmFodderTag : public FMassTag
@@ -70,6 +89,16 @@ struct VA_SWARMHORDE_API FVA_SwarmBrainFragment : public FMassFragment
 };
 static_assert(sizeof(FVA_SwarmBrainFragment) == 8);
 
+// Host. The yaw the copy pass writes and the replicator sends. Locked from windup to the end of the attack, so the arc check uses it.
+USTRUCT()
+struct VA_SWARMHORDE_API FVA_SwarmFacingFragment : public FMassFragment
+{
+	GENERATED_BODY()
+
+	// Degrees
+	float Yaw = 0.f;
+};
+
 // Host
 USTRUCT()
 struct VA_SWARMHORDE_API FVA_SwarmHealthFragment : public FMassFragment
@@ -103,7 +132,13 @@ struct VA_SWARMHORDE_API FVA_SwarmNetSampleFragment : public FMassFragment
 	// Drawn position minus the position the samples give, faded to zero
 	FVector2f Error = FVector2f::ZeroVector;
 
+	// Arrival time of the newest sample the smoothing has seen, to catch new samples
+	float AppliedTime = -1.f;
+
 	int32 NumSamples = 0;
+
+	// 1 while the fodder is near the local pawn and drawn by interpolation
+	uint8 bNear = 0;
 
 	void AddSample(const FVA_SwarmNetSample& Sample);
 	const FVA_SwarmNetSample& Newest() const { return Samples[NumSamples - 1]; }
@@ -148,4 +183,24 @@ struct VA_SWARMHORDE_API FVA_SwarmDeathRecord
 	// The death clip in the low bits, LaunchFlag for a body that flies
 	UPROPERTY()
 	uint8 ClipAndLaunch = 0;
+};
+
+// A fodder hit on a player at its hit moment, after the range and arc check
+struct FVA_SwarmAttackEvent
+{
+	FVector Position = FVector::ZeroVector;
+	uint32 NetId = 0;
+
+	// Index in the horde's player list
+	int32 Player = INDEX_NONE;
+};
+
+struct FVA_SwarmDamageResult
+{
+	// The fodder at the hit, on the floor
+	FVector Position = FVector::ZeroVector;
+
+	// False when no live fodder has the network id
+	bool bHit = false;
+	bool bKilled = false;
 };

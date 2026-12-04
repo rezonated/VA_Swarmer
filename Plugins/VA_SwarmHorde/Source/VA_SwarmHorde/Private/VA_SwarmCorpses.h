@@ -34,6 +34,7 @@ public:
 
 	// Live fodder with a record but no removal yet, which the feed does not draw
 	bool IsHidden(uint32 NetId) const { return Hidden.Contains(NetId); }
+	bool HasHidden() const { return !Hidden.IsEmpty(); }
 
 	TConstArrayView<FCorpse> GetCorpses() const { return Corpses; }
 

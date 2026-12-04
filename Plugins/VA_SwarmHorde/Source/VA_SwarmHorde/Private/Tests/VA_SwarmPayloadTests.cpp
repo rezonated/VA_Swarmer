@@ -3,7 +3,7 @@
 #include "Misc/AutomationTest.h"
 #include "VA_SwarmHordeTestFlags.h"
 #include "VA_SwarmHordeTypes.h"
-#include "VA_SwarmReplicatedAgent.h"
+#include "Replication/VA_SwarmReplicatedAgent.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
