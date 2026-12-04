@@ -11,6 +11,7 @@ class AVA_SwarmElite;
 class UMaterialInterface;
 class UInputAction;
 class UInputMappingContext;
+class UUserWidget;
 
 // Game tuning and content references, in Game config. Distances in cm, times in seconds.
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "VA Swarm Game"))
@@ -127,6 +128,19 @@ public:
 	// Decal for the slam telegraph, sized to the slam radius
 	UPROPERTY(Config, EditAnywhere, Category = "Content")
 	TSoftObjectPtr<UMaterialInterface> TelegraphDecal;
+
+	// Widgets that AVA_SwarmHUD shows. VA_SwarmWidgetNames lists the widget names each one needs.
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftClassPtr<UUserWidget> LobbyWidget;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftClassPtr<UUserWidget> HudWidget;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftClassPtr<UUserWidget> GameOverWidget;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftClassPtr<UUserWidget> MessageWidget;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Content")
 	TSoftObjectPtr<UInputMappingContext> InputMapping;

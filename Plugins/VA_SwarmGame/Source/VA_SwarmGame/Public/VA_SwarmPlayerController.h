@@ -25,6 +25,9 @@ public:
 	// True while a host quit waits for the second press
 	bool IsQuitPending() const;
 
+	// Host, at game over: starts a new match. Bound to R and the game-over widget's restart button.
+	void RestartMatch();
+
 	// The local tab was hidden or shown. Sends the change to the host.
 	void ReportTabHidden(bool bIsHidden);
 
@@ -44,7 +47,6 @@ private:
 	void Move(const FInputActionValue& Value);
 	void Aim(const FInputActionValue& Value);
 	void Dash();
-	void RestartMatch();
 	void Quit();
 	void UpdateAim();
 	void UpdateSpectating();

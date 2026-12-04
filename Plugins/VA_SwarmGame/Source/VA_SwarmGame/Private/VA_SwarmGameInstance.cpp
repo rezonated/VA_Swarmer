@@ -29,16 +29,31 @@ void UVA_SwarmGameInstance::OnStart()
 {
 	Super::OnStart();
 
-	FString Url;
+	FString Address;
 	if (FParse::Param(FCommandLine::Get(), TEXT("SwarmHost")))
 	{
-		Url = UGameMapsSettings::GetGameDefaultMap(EDefaultMapRequestType::Server) + TEXT("?listen");
+		HostMatch();
 	}
-	else if (!FParse::Value(FCommandLine::Get(), TEXT("SwarmJoin="), Url))
+	else if (FParse::Value(FCommandLine::Get(), TEXT("SwarmJoin="), Address))
 	{
-		return;
+		JoinMatch(Address);
 	}
+}
 
+void UVA_SwarmGameInstance::HostMatch()
+{
+	Travel(UGameMapsSettings::GetGameDefaultMap(EDefaultMapRequestType::Server) + TEXT("?listen"));
+}
+
+void UVA_SwarmGameInstance::JoinMatch(const FString& Address)
+{
+	Travel(Address);
+}
+
+void UVA_SwarmGameInstance::Travel(const FString& Url)
+{
+	// A new attempt replaces the last failure
+	FailureMessage = FText::GetEmpty();
 	UE_LOG(LogVA_SwarmGame, Display, TEXT("Launch travel to %s"), *Url);
 	GetEngine()->SetClientTravel(GetWorld(), *Url, TRAVEL_Absolute);
 }
