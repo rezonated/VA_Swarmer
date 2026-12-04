@@ -91,3 +91,8 @@ ignore.conf
 .vscode/
 *.code-workspace
 .renom/
+
+# Markdown stays out of git except README.md files. Docs live on disk only.
+*.md
+!README.md
+docs/
