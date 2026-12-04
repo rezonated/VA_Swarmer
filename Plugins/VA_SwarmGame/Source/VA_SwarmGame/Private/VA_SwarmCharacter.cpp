@@ -19,6 +19,7 @@
 #include "VA_SwarmPlayerState.h"
 #include "VA_SwarmPresentationSubsystem.h"
 #include "VA_SwarmTags.h"
+#include "Elites/VA_SwarmElite.h"
 #include "VA_TracerComponent.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(VA_SwarmCharacter)
@@ -34,6 +35,8 @@ AVA_SwarmCharacter::AVA_SwarmCharacter(const FObjectInitializer& ObjectInitializ
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -90.0), FRotator(0.0, -90.0, 0.0));
 	// The slam telegraph decal colors the floor, not the characters standing on it
 	GetMesh()->SetReceivesDecals(false);
+	// CharacterMesh ignores pawns but not the elite channel, so an arm swinging into an elite's capsule launched the elite
+	GetMesh()->SetCollisionResponseToChannel(AVA_SwarmElite::CollisionChannel, ECR_Ignore);
 
 	// A fixed top-down view along +X with a fixed vertical field of view, so wider windows see more to the sides
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
@@ -148,6 +151,10 @@ void AVA_SwarmCharacter::OnAnyTraceHit(UVA_TracerComponent& HitTracer, const FVA
 		Spark.Location = Hit.Hit.ImpactPoint;
 		Spark.Normal = Hit.Hit.ImpactNormal;
 		UGameplayCueManager::ExecuteGameplayCue_NonReplicated(this, VA_SwarmTags::Cue_Hit_Spark, Spark);
+		if (AVA_SwarmElite* Elite = Cast<AVA_SwarmElite>(Hit.Hit.GetActor()))
+		{
+			Elite->FlashLocalHit();
+		}
 	}
 }
 

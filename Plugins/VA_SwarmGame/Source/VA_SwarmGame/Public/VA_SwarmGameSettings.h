@@ -115,6 +115,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Presentation")
 	float HitstopSeconds = 0.06f;
 
+	// An elite shows HitFlashMaterial this long after losing health. FLASH_SECONDS in make_fodder_vat.py is the fodder's.
+	UPROPERTY(Config, EditAnywhere, Category = "Presentation")
+	float HitFlashSeconds = 0.12f;
+
 	// Damage numbers show this far above the arena floor
 	UPROPERTY(Config, EditAnywhere, Category = "Presentation")
 	float DamageNumberHeight = 200.f;
@@ -128,6 +132,10 @@ public:
 	// Decal for the slam telegraph, sized to the slam radius
 	UPROPERTY(Config, EditAnywhere, Category = "Content")
 	TSoftObjectPtr<UMaterialInterface> TelegraphDecal;
+
+	// Overlay material an elite shows when it loses health
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftObjectPtr<UMaterialInterface> HitFlashMaterial;
 
 	// Widgets that AVA_SwarmHUD shows. VA_SwarmWidgetNames lists the widget names each one needs.
 	UPROPERTY(Config, EditAnywhere, Category = "Content")

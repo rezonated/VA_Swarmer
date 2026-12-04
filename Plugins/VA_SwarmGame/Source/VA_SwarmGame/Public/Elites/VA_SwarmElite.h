@@ -10,6 +10,7 @@
 #include "VA_SwarmElite.generated.h"
 
 class UVA_SwarmHealthSet;
+struct FOnAttributeChangeData;
 
 // A pooled elite: a large character with its own ability system and health. While active, the host walks it along the flow field toward the
 // nearest player and starts its slam in reach. The horde counts it as a large neighbor and a rewind target. It handles its own telegraph and
@@ -26,6 +27,10 @@ class VA_SWARMGAME_API AVA_SwarmElite
 public:
 	AVA_SwarmElite(const FObjectInitializer& ObjectInitializer);
 
+	// The Elite object channel in DefaultEngine.ini. Tracer physics queries look for pawns, so elites are found only through the target
+	// provider.
+	static constexpr ECollisionChannel CollisionChannel = ECC_GameTraceChannel1;
+
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override { return AbilitySystem; }
 
 	using IGameplayCueInterface::HandleGameplayCue;
@@ -41,6 +46,9 @@ public:
 
 	bool IsActive() const { return bActive; }
 	bool IsDying() const { return bDying; }
+
+	// The attacker's machine, at its hit: flashes at once instead of when the health change arrives
+	void FlashLocalHit();
 
 	// The nearest living, visible player pawn
 	const APawn* FindTarget() const;
@@ -71,9 +79,14 @@ private:
 	void OnOutOfHealth(AActor* Victim, AActor* DamageInstigator);
 	void Ragdoll(const FVector& Impulse);
 	void ShowTelegraph(const FGameplayCueParameters& Parameters) const;
+	void OnHealthChanged(const FOnAttributeChangeData& Change);
+	void Flash();
+	void EndFlash();
 
 	FTransform MeshRelativeTransform;
 	FTimerHandle ReturnTimer;
+	FTimerHandle FlashTimer;
+	double LocalFlashTime = -1.0e9;
 	float NextSlamTime = 0.f;
 	bool bDying = false;
 	bool bRegistered = false;

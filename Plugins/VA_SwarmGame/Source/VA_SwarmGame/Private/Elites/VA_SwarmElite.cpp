@@ -31,9 +31,8 @@
 
 namespace VA_SwarmElitePrivate
 {
-	// The Elite object channel in DefaultEngine.ini. Tracer physics queries look for pawns, so elites are found only through the target
-	// provider.
-	constexpr ECollisionChannel EliteChannel = ECC_GameTraceChannel1;
+	// A health change this soon after a local hit flash is that hit arriving from the host
+	constexpr double LocalFlashSeconds = 0.5;
 } // namespace VA_SwarmElitePrivate
 
 AVA_SwarmElite::AVA_SwarmElite(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
@@ -48,7 +47,10 @@ AVA_SwarmElite::AVA_SwarmElite(const FObjectInitializer& ObjectInitializer) : Su
 	// The host moves elites without a controller
 	Movement->bRunPhysicsWithNoController = true;
 
-	GetCapsuleComponent()->SetCollisionObjectType(VA_SwarmElitePrivate::EliteChannel);
+	GetCapsuleComponent()->SetCollisionObjectType(CollisionChannel);
+	// A blocking body that moves into a walking capsule makes the movement component turn the push-out into launch speed. Ragdolls of dead
+	// players and elites do not block elites.
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Ignore);
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -90.0), FRotator(0.0, -90.0, 0.0));
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	// The slam telegraph decal colors the floor, not the characters standing on it
@@ -68,6 +70,10 @@ void AVA_SwarmElite::BeginPlay()
 	SetActorScale3D(FVector(Settings.EliteScale));
 	GetCharacterMovement()->MaxWalkSpeed = Settings.EliteSpeed;
 	AbilitySystem->InitAbilityActorInfo(this, this);
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		AbilitySystem->GetGameplayAttributeValueChangeDelegate(UVA_SwarmHealthSet::GetHealthAttribute()).AddUObject(this, &AVA_SwarmElite::OnHealthChanged);
+	}
 	if (HasAuthority())
 	{
 		AbilitySystem->GiveAbility(FGameplayAbilitySpec(UVA_SwarmAbility_EliteSlam::StaticClass(), 1));
@@ -111,6 +117,36 @@ void AVA_SwarmElite::Deactivate()
 void AVA_SwarmElite::OnRep_Active()
 {
 	ApplyActive();
+}
+
+void AVA_SwarmElite::FlashLocalHit()
+{
+	if (bActive)
+	{
+		LocalFlashTime = GetWorld()->GetTimeSeconds();
+		Flash();
+	}
+}
+
+void AVA_SwarmElite::OnHealthChanged(const FOnAttributeChangeData& Change)
+{
+	// Other machines flash when the health change arrives. The attacker flashed at its own hit already.
+	if (bActive && Change.NewValue < Change.OldValue && GetWorld()->GetTimeSeconds() - LocalFlashTime >= VA_SwarmElitePrivate::LocalFlashSeconds)
+	{
+		Flash();
+	}
+}
+
+void AVA_SwarmElite::Flash()
+{
+	const UVA_SwarmGameSettings& Settings = UVA_SwarmGameSettings::Get();
+	GetMesh()->SetOverlayMaterial(Settings.HitFlashMaterial.LoadSynchronous());
+	GetWorldTimerManager().SetTimer(FlashTimer, FTimerDelegate::CreateUObject(this, &AVA_SwarmElite::EndFlash), Settings.HitFlashSeconds, false);
+}
+
+void AVA_SwarmElite::EndFlash()
+{
+	GetMesh()->SetOverlayMaterial(nullptr);
 }
 
 void AVA_SwarmElite::ApplyActive()
