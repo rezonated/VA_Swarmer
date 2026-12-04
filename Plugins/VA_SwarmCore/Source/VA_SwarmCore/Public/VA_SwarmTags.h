@@ -1,0 +1,17 @@
+// Copyright (c) 2026 Vanan Andreas.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "NativeGameplayTags.h"
+
+namespace VA_SwarmTags
+{
+	VA_SWARMCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Dead);
+	VA_SWARMCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Invulnerable);
+	VA_SWARMCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Protected);
+	VA_SWARMCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cue_Hit_Spark);
+	VA_SWARMCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cue_Elite_Telegraph);
+	VA_SWARMCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cue_Elite_Death);
+	VA_SWARMCORE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_Heal);
+} // namespace VA_SwarmTags

@@ -13,6 +13,7 @@ public class VA_SwarmCore : ModuleRules
 			"Core",
 			"CoreUObject",
 			"Engine",
+			"MassCore",
 			"MassEntity",
 			"GameplayTags",
 		});
