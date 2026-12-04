@@ -16,6 +16,8 @@
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(VA_SwarmReplicatedAgent)
 
+DEFINE_LOG_CATEGORY_STATIC(LogVA_SwarmReplication, Log, All);
+
 bool FVA_SwarmReplicatedAgent::Pack(const FVector2f& Position, float YawDegrees, EVA_SwarmFodderState InState, uint8 InHealth)
 {
 	const int16 NewX = VA_SwarmQuantize::PackPosition(Position.X);
@@ -99,10 +101,22 @@ namespace VA_SwarmReplication
 void FVA_SwarmClientBubbleHandler::PostReplicatedAdd(const TArrayView<int32> AddedIndices, int32 FinalSize)
 {
 	UWorld* World = Serializer->GetWorld();
-	const UVA_SwarmHordeSubsystem* Horde = World->GetSubsystem<UVA_SwarmHordeSubsystem>();
+	UVA_SwarmHordeSubsystem* Horde = World->GetSubsystem<UVA_SwarmHordeSubsystem>();
 	const float FloorZ = Horde && Horde->HasState() ? Horde->GetState().FloorZ : 0.f;
 	const float Now = World->GetTimeSeconds();
 	const float SnapSquared = FMath::Square(UVA_SwarmHordeSettings::Get().SnapDistance);
+
+	// The net serializer does not send the template ID. Every fodder has the one the horde built.
+	const FMassEntityTemplateID TemplateID = Horde && Horde->HasState() ? Horde->GetState().FodderTemplateID : FMassEntityTemplateID();
+	for (const int32 Index : AddedIndices)
+	{
+		(*Agents)[Index].Agent.SetTemplateID(TemplateID);
+		if (Horde && Horde->HasState())
+		{
+			// After a lost update the client can remove a moved fodder and get it back later under a newer ID. It is alive: no body.
+			Horde->GetState().Corpses.CancelRemoval((*Agents)[Index].Agent.GetNetID().GetValue());
+		}
+	}
 
 	auto AddRequirementsForSpawnQuery = [](FMassEntityQuery&) {};
 	auto CacheFragmentViewsForSpawnQuery = [](FMassExecutionContext&) {};
@@ -118,6 +132,7 @@ void FVA_SwarmClientBubbleHandler::PostReplicatedAdd(const TArrayView<int32> Add
 		VA_SwarmReplication::ApplyUpdate(EntityManager, EntityView, Agent, Now, FloorZ, SnapSquared);
 	};
 	PostReplicatedAddHelper(AddedIndices, AddRequirementsForSpawnQuery, CacheFragmentViewsForSpawnQuery, SetSpawnedEntityData, SetModifiedEntityData);
+	RemovePending(FinalSize);
 }
 
 void FVA_SwarmClientBubbleHandler::PostReplicatedChange(const TArrayView<int32> ChangedIndices, int32 FinalSize)
@@ -137,6 +152,17 @@ void FVA_SwarmClientBubbleHandler::PostReplicatedChange(const TArrayView<int32> 
 
 void FVA_SwarmClientBubbleHandler::PreReplicatedRemove(const TArrayView<int32> RemovedIndices, int32 FinalSize)
 {
+	// Iris calls PostReplicatedAdd next and deletes the removed items after both. A fodder the host moved to another slot comes back in the same
+	// update under a newer ID: its add updates the entity it has, and its old removal then finds the newer ID and keeps the entity.
+	PendingRemovals.Append(RemovedIndices.GetData(), RemovedIndices.Num());
+}
+
+void FVA_SwarmClientBubbleHandler::RemovePending(const int32 FinalSize)
+{
+	if (PendingRemovals.IsEmpty())
+	{
+		return;
+	}
 	UWorld* World = Serializer->GetWorld();
 	UVA_SwarmHordeSubsystem* Horde = World ? World->GetSubsystem<UVA_SwarmHordeSubsystem>() : nullptr;
 	const UMassReplicationSubsystem* Replication = Serializer->GetReplicationSubsystem();
@@ -145,36 +171,155 @@ void FVA_SwarmClientBubbleHandler::PreReplicatedRemove(const TArrayView<int32> R
 		// The last drawn position, for a body if no death record comes
 		const FMassEntityManager& EntityManager = Serializer->GetEntityManagerChecked();
 		const float Now = World->GetTimeSeconds();
-		for (const int32 Index : RemovedIndices)
+		for (const int32 Index : PendingRemovals)
 		{
-			const FVA_SwarmReplicatedAgent& Agent = (*Agents)[Index].Agent;
-			FVector2f Position = Agent.GetPosition();
-			const FMassEntityHandle Entity = Replication->FindEntityByNetID(Agent.GetNetID());
-			if (EntityManager.IsEntityActive(Entity))
+			const FVA_SwarmFastArrayItem& Item = (*Agents)[Index];
+			const FMassReplicationEntityInfo* Info = Replication->FindMassEntityInfo(Item.Agent.GetNetID());
+			// Only a removal that ResetEntityIfValid acts on. Under a newer ID the fodder lives on.
+			if (!Info || !Info->Entity.IsSet() || Info->ReplicationID != Item.ReplicationID)
 			{
-				if (const FTransformFragment* Transform = EntityManager.GetFragmentDataPtr<FTransformFragment>(Entity))
-				{
-					const FVector Location = Transform->GetTransform().GetLocation();
-					Position = FVector2f(static_cast<float>(Location.X), static_cast<float>(Location.Y));
-				}
+				continue;
 			}
-			Horde->GetState().Corpses.AddRemoval(Agent.GetNetID().GetValue(), Position, Now);
+			FVector2f Position = Item.Agent.GetPosition();
+			if (const FTransformFragment* Transform = EntityManager.GetFragmentDataPtr<FTransformFragment>(Info->Entity))
+			{
+				const FVector Location = Transform->GetTransform().GetLocation();
+				Position = FVector2f(static_cast<float>(Location.X), static_cast<float>(Location.Y));
+			}
+			Horde->GetState().Corpses.AddRemoval(Item.Agent.GetNetID().GetValue(), Position, Now);
 		}
 	}
-	Super::PreReplicatedRemove(RemovedIndices, FinalSize);
+	Super::PreReplicatedRemove(PendingRemovals, FinalSize);
+	PendingRemovals.Reset();
 }
 #endif // UE_REPLICATION_COMPILE_CLIENT_CODE
 
-AVA_SwarmClientBubbleInfo::AVA_SwarmClientBubbleInfo(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
+namespace VA_SwarmBlocks
 {
-	Serializers.Add(&AgentSerializer);
+	// A handle keeps the block's own handle index in its low bits and the block in the bits above
+	constexpr int32 Shift = 6;
+	constexpr int32 LocalMask = (1 << Shift) - 1;
+	static_assert(AVA_SwarmClientBubbleInfo::BlockSize <= LocalMask, "A block's handle indexes must fit below Shift");
+	static_assert((AVA_SwarmClientBubbleInfo::MaxBlocks << Shift) - 1 <= MAX_int16, "Handle indexes are int16");
+} // namespace VA_SwarmBlocks
+
+AVA_SwarmBlockCarrier::AVA_SwarmBlockCarrier(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
+{
+	// Each poll sends what changed since the last one, so frequent polls keep the batch under a packet
+	SetNetUpdateFrequency(60.f);
+	Serializers.Add(&Block);
 }
 
-void AVA_SwarmClientBubbleInfo::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+void AVA_SwarmBlockCarrier::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME(AVA_SwarmClientBubbleInfo, AgentSerializer);
+	DOREPLIFETIME(AVA_SwarmBlockCarrier, Block);
+}
+
+#if UE_REPLICATION_COMPILE_SERVER_CODE
+void FVA_SwarmClientBubbleHandler::RemoveAgentAndRenumber(const FMassReplicatedAgentHandle Handle, int32& InOutLastReplicationID)
+{
+	const int32 Slot = AgentLookupArray[Handle.GetIndex()].AgentsIdx;
+	RemoveAgentChecked(Handle);
+	if (Slot < Agents->Num())
+	{
+		// The last agent moved into Slot. Iris resends only the lost parts of an update, so after a loss the client can get the shorter array
+		// before the moved slot, remove the moved agent, and add it again when the slot comes. The client accepts that second add only with a
+		// newer ID.
+		FVA_SwarmFastArrayItem& Moved = (*Agents)[Slot];
+		Moved.ReplicationID = INDEX_NONE;
+		Serializer->IDCounter = InOutLastReplicationID;
+		Serializer->MarkItemDirty(Moved);
+		InOutLastReplicationID = Serializer->IDCounter;
+	}
+}
+#endif // UE_REPLICATION_COMPILE_SERVER_CODE
+
+FMassReplicatedAgentHandle AVA_SwarmClientBubbleInfo::AddAgent(const FMassClientHandle Client, const FMassEntityHandle Entity, FVA_SwarmReplicatedAgent& Agent)
+{
+	for (int32 Block = FirstOpenBlock; Block < MaxBlocks; ++Block)
+	{
+		if (Block == Carriers.Num())
+		{
+			FActorSpawnParameters Params;
+			Params.Owner = GetOwner();
+			Params.ObjectFlags |= RF_Transient;
+			AVA_SwarmBlockCarrier* Carrier = GetWorld()->SpawnActor<AVA_SwarmBlockCarrier>(Params);
+			if (!Carrier)
+			{
+				return FMassReplicatedAgentHandle();
+			}
+			Carrier->SetClientHandle(Client);
+			Carriers.Add(Carrier);
+		}
+
+		FVA_SwarmClientBubbleHandler& Bubble = GetBlock(Block);
+		if (Bubble.Num() < BlockSize)
+		{
+			FirstOpenBlock = Block;
+			// The client keeps one entity record per network ID across all blocks, and expects a fodder added again to have a higher
+			// replication ID. Each fast array counts its own IDs, so the blocks share one counter.
+			FVA_SwarmClientBubbleSerializer& Serializer = Carriers[Block]->GetSerializer();
+			Serializer.IDCounter = LastReplicationID;
+			// Freed handle indexes are reused first, so a block of at most BlockSize agents gives indexes below BlockSize
+			FMassReplicatedAgentHandle Handle = Bubble.AddAgent(Entity, Agent);
+			LastReplicationID = Serializer.IDCounter;
+			check(Handle.GetIndex() <= VA_SwarmBlocks::LocalMask);
+			Handle.SetIndex(static_cast<int16>((Block << VA_SwarmBlocks::Shift) | Handle.GetIndex()));
+			return Handle;
+		}
+	}
+	FirstOpenBlock = MaxBlocks;
+	UE_CLOG(!bWarnedFull, LogVA_SwarmReplication, Warning, TEXT("%s: all %d blocks are full, fodder past %d do not replicate to this client"), *GetName(),
+		MaxBlocks, MaxBlocks * BlockSize);
+	bWarnedFull = true;
+	return FMassReplicatedAgentHandle();
+}
+
+FVA_SwarmClientBubbleHandler& AVA_SwarmClientBubbleInfo::GetBlock(const int32 Block)
+{
+	return Carriers[Block]->GetBlock();
+}
+
+FVA_SwarmClientBubbleHandler& AVA_SwarmClientBubbleInfo::FindBlock(FMassReplicatedAgentHandle& InOutHandle)
+{
+	const int32 Block = InOutHandle.GetIndex() >> VA_SwarmBlocks::Shift;
+	InOutHandle.SetIndex(static_cast<int16>(InOutHandle.GetIndex() & VA_SwarmBlocks::LocalMask));
+	return GetBlock(Block);
+}
+
+FVA_SwarmFastArrayItem& AVA_SwarmClientBubbleInfo::GetAgentItem(FMassReplicatedAgentHandle Handle)
+{
+	return FindBlock(Handle).GetAgentItem(Handle);
+}
+
+void AVA_SwarmClientBubbleInfo::MarkAgentDirty(FMassReplicatedAgentHandle Handle, FVA_SwarmFastArrayItem& Item)
+{
+	FindBlock(Handle).MarkItemDirty(Item);
+}
+
+void AVA_SwarmClientBubbleInfo::RemoveAgent(FMassReplicatedAgentHandle Handle)
+{
+	FirstOpenBlock = FMath::Min(FirstOpenBlock, Handle.GetIndex() >> VA_SwarmBlocks::Shift);
+	FindBlock(Handle).RemoveAgentAndRenumber(Handle, LastReplicationID);
+}
+
+void AVA_SwarmClientBubbleInfo::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// The carriers go with the client's bubble. A world tear down destroys them itself.
+	if (EndPlayReason == EEndPlayReason::Destroyed)
+	{
+		for (AVA_SwarmBlockCarrier* Carrier : Carriers)
+		{
+			if (IsValid(Carrier))
+			{
+				Carrier->Destroy();
+			}
+		}
+	}
+	Carriers.Reset();
+	Super::EndPlay(EndPlayReason);
 }
 
 void AVA_SwarmClientBubbleInfo::ClientReceiveDeaths_Implementation(const TArray<FVA_SwarmDeathRecord>& Records)

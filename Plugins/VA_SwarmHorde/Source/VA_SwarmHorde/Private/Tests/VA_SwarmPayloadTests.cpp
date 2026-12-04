@@ -45,4 +45,32 @@ bool FVA_SwarmNetSamplesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+#if UE_REPLICATION_COMPILE_SERVER_CODE
+// A removal moves the last agent into the freed slot under the next shared ID
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVA_SwarmRenumberTest, "VA_Swarm.Horde.Payload.RemoveRenumbersMovedAgent", VA_SwarmHordeTests::TestFlags)
+
+bool FVA_SwarmRenumberTest::RunTest(const FString& Parameters)
+{
+	FVA_SwarmClientBubbleSerializer Serializer;
+	FVA_SwarmClientBubbleHandler& Bubble = Serializer.Bubble;
+	FMassReplicatedAgentHandle Handles[3];
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		FVA_SwarmReplicatedAgent Agent;
+		Agent.SetNetID(FMassNetworkID(Index + 1));
+		Handles[Index] = Bubble.AddAgent(FMassEntityHandle(), Agent);
+	}
+	int32 LastReplicationID = 40;
+	Bubble.RemoveAgentAndRenumber(Handles[0], LastReplicationID);
+	TestEqual(TEXT("moved agent gets the next ID"), Bubble.GetAgentItem(Handles[2]).ReplicationID, 41);
+	TestEqual(TEXT("counter advances"), LastReplicationID, 41);
+	TestEqual(TEXT("agent that did not move keeps its ID"), Bubble.GetAgentItem(Handles[1]).ReplicationID, 2);
+
+	Bubble.RemoveAgentAndRenumber(Handles[1], LastReplicationID);
+	TestEqual(TEXT("removing the last agent moves none"), LastReplicationID, 41);
+	TestEqual(TEXT("one agent left"), Bubble.Num(), 1);
+	return true;
+}
+#endif
+
 #endif

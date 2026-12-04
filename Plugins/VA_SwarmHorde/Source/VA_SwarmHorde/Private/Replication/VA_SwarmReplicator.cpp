@@ -73,17 +73,20 @@ void UVA_SwarmReplicator::ProcessClientReplication(FMassExecutionContext& Contex
 		++AddsThisFrame[Client];
 
 		Pack(EntityIdx, Agent);
-		FVA_SwarmClientBubbleHandler& Bubble = Shared->GetTypedClientBubbleInfoChecked<AVA_SwarmClientBubbleInfo>(ClientHandle).GetAgentSerializer().Bubble;
-		const FMassReplicatedAgentHandle Handle = Bubble.AddAgent(InContext.GetEntity(EntityIdx), Agent);
-		Bubble.GetAgentItem(Handle).LastSendTime = Now;
+		AVA_SwarmClientBubbleInfo& Info = Shared->GetTypedClientBubbleInfoChecked<AVA_SwarmClientBubbleInfo>(ClientHandle);
+		const FMassReplicatedAgentHandle Handle = Info.AddAgent(ClientHandle, InContext.GetEntity(EntityIdx), Agent);
+		if (Handle.IsValid())
+		{
+			Info.GetAgentItem(Handle).LastSendTime = Now;
+		}
 		return Handle;
 	};
 
 	auto ModifyEntity = [&](FMassExecutionContext& InContext, const int32 EntityIdx, const EMassLOD::Type LOD, const double Time,
 							const FMassReplicatedAgentHandle Handle, const FMassClientHandle ClientHandle)
 	{
-		FVA_SwarmClientBubbleHandler& Bubble = Shared->GetTypedClientBubbleInfoChecked<AVA_SwarmClientBubbleInfo>(ClientHandle).GetAgentSerializer().Bubble;
-		FVA_SwarmFastArrayItem& Item = Bubble.GetAgentItem(Handle);
+		AVA_SwarmClientBubbleInfo& Info = Shared->GetTypedClientBubbleInfoChecked<AVA_SwarmClientBubbleInfo>(ClientHandle);
+		FVA_SwarmFastArrayItem& Item = Info.GetAgentItem(Handle);
 		const bool bStateChanged = static_cast<uint8>(Brains[EntityIdx].State) != Item.Agent.State;
 		if (!bStateChanged && Time - Item.LastSendTime < Intervals[LOD])
 		{
@@ -96,13 +99,13 @@ void UVA_SwarmReplicator::ProcessClientReplication(FMassExecutionContext& Contex
 		{
 			Item.Agent = Next;
 			Item.LastSendTime = Time;
-			Bubble.MarkItemDirty(Item);
+			Info.MarkAgentDirty(Handle, Item);
 		}
 	};
 
 	auto RemoveEntity = [&](FMassExecutionContext& InContext, const FMassReplicatedAgentHandle Handle, const FMassClientHandle ClientHandle)
 	{
-		Shared->GetTypedClientBubbleInfoChecked<AVA_SwarmClientBubbleInfo>(ClientHandle).GetAgentSerializer().Bubble.RemoveAgentChecked(Handle);
+		Shared->GetTypedClientBubbleInfoChecked<AVA_SwarmClientBubbleInfo>(ClientHandle).RemoveAgent(Handle);
 	};
 
 	CalculateClientReplication<FVA_SwarmFastArrayItem>(Context, ReplicationContext, CacheViews, AddEntity, ModifyEntity, RemoveEntity);

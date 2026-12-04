@@ -86,4 +86,18 @@ bool FVA_SwarmCorpsesNoRecordTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// A removal whose fodder comes back gets no body
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVA_SwarmCorpsesCancelTest, "VA_Swarm.Horde.DeathRecords.RemovalCancelled", VA_SwarmHordeTests::TestFlags)
+
+bool FVA_SwarmCorpsesCancelTest::RunTest(const FString& Parameters)
+{
+	FVA_SwarmCorpses Corpses;
+	Corpses.Init(1024, 4.f, 0.5f);
+	Corpses.AddRemoval(7, FVector2f(90.f, 190.f), 1.f);
+	Corpses.CancelRemoval(7);
+	Corpses.Update(2.f, {});
+	TestEqual(TEXT("no body"), Corpses.GetCorpses().Num(), 0);
+	return true;
+}
+
 #endif

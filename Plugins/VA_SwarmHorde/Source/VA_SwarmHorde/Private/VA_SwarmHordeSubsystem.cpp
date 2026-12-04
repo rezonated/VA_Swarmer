@@ -171,7 +171,7 @@ void UVA_SwarmHordeSubsystem::CreateFodderConfig(UWorld& InWorld)
 		}
 		Config.AddTrait(*ReplicationTrait);
 	}
-	FodderConfig->GetOrCreateEntityTemplate(InWorld);
+	State->FodderTemplateID = FodderConfig->GetOrCreateEntityTemplate(InWorld).GetTemplateID();
 }
 
 void UVA_SwarmHordeSubsystem::Deinitialize()

@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "MassEntityTemplate.h"
 #include "MassEntityTypes.h"
 #include "VA_SwarmCorpses.h"
 #include "VA_SwarmHistory.h"
@@ -106,6 +107,9 @@ struct FVA_SwarmHordeState
 	float FloorZ = 0.f;
 	float SpawnBudget = 0.f;
 	bool bSpawning = true;
+
+	// Clients set it on each replicated agent: the agent net serializer does not send it
+	FMassEntityTemplateID FodderTemplateID;
 
 	// Scratch for spawning
 	TArray<FVector2f> SpawnPoints;

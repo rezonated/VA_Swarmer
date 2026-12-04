@@ -29,6 +29,9 @@ public:
 	// A removed fodder at its last drawn position. Its body comes from its record, or from FlushWaiting.
 	void AddRemoval(uint32 NetId, const FVector2f& Position, float Now);
 
+	// Drops a waiting removal: the fodder came back
+	void CancelRemoval(uint32 NetId);
+
 	// Bodies for removals whose record did not come in time, falling away from the nearest of PlayerPositions. Drops bodies past their life.
 	void Update(float Now, TConstArrayView<FVector2f> PlayerPositions);
 

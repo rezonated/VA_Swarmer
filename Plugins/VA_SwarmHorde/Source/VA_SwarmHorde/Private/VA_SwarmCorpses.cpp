@@ -53,6 +53,15 @@ void FVA_SwarmCorpses::AddRemoval(uint32 NetId, const FVector2f& Position, float
 	}
 }
 
+void FVA_SwarmCorpses::CancelRemoval(const uint32 NetId)
+{
+	const int32 WaitingIndex = Waiting.IndexOfByPredicate([NetId](const FRemoval& Removal) { return Removal.NetId == NetId; });
+	if (WaitingIndex != INDEX_NONE)
+	{
+		Waiting.RemoveAtSwap(WaitingIndex, EAllowShrinking::No);
+	}
+}
+
 void FVA_SwarmCorpses::Update(float Now, TConstArrayView<FVector2f> PlayerPositions)
 {
 	for (int32 Index = Waiting.Num() - 1; Index >= 0; --Index)
