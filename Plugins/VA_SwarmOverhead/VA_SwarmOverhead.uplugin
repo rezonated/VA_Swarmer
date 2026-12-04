@@ -16,6 +16,10 @@
 	],
 	"Plugins": [
 		{
+			"Name": "MassGameplay",
+			"Enabled": true
+		},
+		{
 			"Name": "VA_SwarmCore",
 			"Enabled": true
 		}

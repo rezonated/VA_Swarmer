@@ -1,0 +1,119 @@
+// Copyright (c) 2026 Vanan Andreas.
+
+#include "VA_OverheadCommon.ush"
+
+// A digit is DigitWidth by 1 in digit units with DigitGap between digits, and each quad has DigitPad around the digit for the outline.
+// A 1 is only its right-hand strokes wide, so it leaves no gap.
+static const float DigitWidth = 0.62;
+static const float DigitGap = 0.06;
+static const float DigitPad = 0.15;
+static const float HalfStroke = 0.075;
+static const float OneWidth = 2.0 * HalfStroke;
+static const float OutlineWidth = 0.07;
+
+// Seven-segment masks, bit 0 to 6 for segments a to g
+static const uint DigitMasks[10] = { 0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f };
+static const uint Powers[6] = { 1, 10, 100, 1000, 10000, 100000 };
+
+// One entry draws six quads, one per digit. Quads past the value's digit count, and entries outside their lifetime, do not draw.
+void MainVS(
+	float3 Position : ATTRIBUTE0,
+	float SpawnTime : ATTRIBUTE1,
+	float ValueAndStyle : ATTRIBUTE2,
+	uint VertexId : SV_VertexID,
+	out float4 OutDigit : TEXCOORD0,
+	out float4 OutParams : TEXCOORD1,
+	out float4 OutPosition : SV_POSITION)
+{
+	const uint Packed = (uint)ValueAndStyle;
+	const uint Value = Packed & 0xFFFFF;
+	const uint Style = min(Packed >> 20, 7u);
+	const float4 Size = NumberSize[Style];
+	const float Age = (Time - SpawnTime) / Size.z;
+	const uint NumDigits = Value >= 100000 ? 6 : Value >= 10000 ? 5 : Value >= 1000 ? 4 : Value >= 100 ? 3 : Value >= 10 ? 2 : 1;
+	const uint Digit = VertexId / 6;
+	OutDigit = 0.0;
+	OutParams = 0.0;
+
+	float2 Ndc;
+	const bool bInFront = ProjectToNdc(Position, Ndc);
+	if (Digit >= NumDigits || Age < 0.0 || Age >= 1.0 || !bInFront || any(abs(Ndc) > 1.5))
+	{
+		OutPosition = CulledPosition;
+		return;
+	}
+
+	// Left to right: the total width and where this digit starts
+	float Total = 0.0;
+	float Start = 0.0;
+	uint DigitValue = 0;
+	for (uint Index = 0; Index < NumDigits; ++Index)
+	{
+		const uint Current = (Value / Powers[NumDigits - 1 - Index]) % 10;
+		if (Index == Digit)
+		{
+			Start = Total;
+			DigitValue = Current;
+		}
+		Total += (Current == 1 ? OneWidth : DigitWidth) + DigitGap;
+	}
+	Total -= DigitGap;
+
+	// The cell keeps the digit's right edge, so a 1 draws its strokes at x = DigitWidth - HalfStroke as usual
+	const float CellLeft = DigitWidth - (DigitValue == 1 ? OneWidth : DigitWidth);
+	const float Height = Size.x * PixelScale;
+	const float Rise = Size.y * PixelScale * (1.0 - (1.0 - Age) * (1.0 - Age));
+	const float2 DigitPoint = lerp(float2(CellLeft, 0.0) - DigitPad, float2(DigitWidth, 1.0) + DigitPad, QuadCorner(VertexId));
+	const float2 Pixels = float2(Start - 0.5 * Total + DigitPoint.x - CellLeft, DigitPoint.y - 0.5) * Height + float2(0.0, Rise);
+	OutPosition = OffsetPosition(Ndc, Pixels);
+	OutDigit = float4(DigitPoint, DigitMasks[DigitValue], 1.0 / Height);
+	OutParams = float4(saturate((1.0 - Age) / max(Size.w, 1e-3)), Style, 0.0, 0.0);
+}
+
+float SegmentDistance(float2 Point, float2 A, float2 B)
+{
+	const float2 ToPoint = Point - A;
+	const float2 Segment = B - A;
+	const float Along = saturate(dot(ToPoint, Segment) / dot(Segment, Segment));
+	return length(ToPoint - Segment * Along);
+}
+
+// Digit: point in digit units, segment mask, digit units per pixel. Params: fade, style.
+void MainPS(float4 Digit : TEXCOORD0, float4 Params : TEXCOORD1, out float4 OutColor : SV_Target0)
+{
+	const float2 Point = Digit.xy;
+	const uint Mask = (uint)round(Digit.z);
+	const float X0 = HalfStroke;
+	const float X1 = DigitWidth - HalfStroke;
+	const float Y0 = HalfStroke;
+	const float Y1 = 0.5;
+	const float Y2 = 1.0 - HalfStroke;
+
+	// Segment end points, a to g
+	const float2 Ends[14] = {
+		float2(X0, Y2), float2(X1, Y2),
+		float2(X1, Y2), float2(X1, Y1),
+		float2(X1, Y1), float2(X1, Y0),
+		float2(X0, Y0), float2(X1, Y0),
+		float2(X0, Y1), float2(X0, Y0),
+		float2(X0, Y2), float2(X0, Y1),
+		float2(X0, Y1), float2(X1, Y1) };
+
+	float Distance = 1e3;
+	[unroll]
+	for (uint Segment = 0; Segment < 7; ++Segment)
+	{
+		if ((Mask >> Segment) & 1u)
+		{
+			Distance = min(Distance, SegmentDistance(Point, Ends[Segment * 2], Ends[Segment * 2 + 1]));
+		}
+	}
+	Distance -= HalfStroke;
+
+	const float PixelUnit = Digit.w;
+	const float Fill = saturate(0.5 - Distance / PixelUnit);
+	const float Outline = saturate(0.5 - (Distance - OutlineWidth - PixelUnit) / PixelUnit);
+	const uint Style = min((uint)round(Params.y), 7u);
+	const float4 Color = NumberColor[Style];
+	OutColor = float4(Color.rgb * Fill, Outline * Color.a * Params.x);
+}

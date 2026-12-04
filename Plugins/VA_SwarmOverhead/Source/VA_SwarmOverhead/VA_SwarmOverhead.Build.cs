@@ -17,7 +17,10 @@ public class VA_SwarmOverhead : ModuleRules
 			"Renderer",
 			"RHI",
 			"Projects",
+			"DeveloperSettings",
 			"MassEntity",
+			"MassCommon",
+			"MassCore",
 			"VA_SwarmCore",
 		});
 	}

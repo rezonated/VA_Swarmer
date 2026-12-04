@@ -1,0 +1,46 @@
+// Copyright (c) 2026 Vanan Andreas.
+
+#pragma once
+
+#include "/Engine/Public/Platform.ush"
+
+float4x4 TranslatedWorldToClip;
+float3 PreViewTranslation;
+float PixelScale;
+float2 InvViewSize;
+float Time;
+
+// x, y: bar size in pixels at 1080 lines. z: pixels above the anchor. w: cm added to the anchor height.
+float4 BarSize[16];
+float4 BarFill[16];
+float4 BarDelayed[16];
+float4 BarBack[16];
+
+// x: digit height in pixels at 1080 lines. y: rise in pixels. z: lifetime in seconds. w: share of the lifetime spent fading.
+float4 NumberSize[8];
+float4 NumberColor[8];
+
+// A position the rasterizer discards, for quads that should not draw
+static const float4 CulledPosition = float4(-10.0, -10.0, 0.5, 1.0);
+
+// Corner of a quad drawn as two triangles of six vertices
+float2 QuadCorner(uint VertexIndex)
+{
+	const uint Corners[6] = { 0, 1, 2, 2, 1, 3 };
+	const uint Corner = Corners[VertexIndex % 6];
+	return float2(Corner & 1, Corner >> 1);
+}
+
+// False when the point is behind the camera
+bool ProjectToNdc(float3 WorldPosition, out float2 Ndc)
+{
+	const float4 Clip = mul(float4(WorldPosition + PreViewTranslation, 1.0), TranslatedWorldToClip);
+	Ndc = Clip.xy / max(Clip.w, 1e-4);
+	return Clip.w > 1e-4;
+}
+
+// Moves an NDC point by a pixel offset, y up
+float4 OffsetPosition(float2 Ndc, float2 Pixels)
+{
+	return float4(Ndc + Pixels * 2.0 * InvViewSize, 0.5, 1.0);
+}

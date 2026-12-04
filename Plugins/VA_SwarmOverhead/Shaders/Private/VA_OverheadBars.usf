@@ -1,0 +1,53 @@
+// Copyright (c) 2026 Vanan Andreas.
+
+#include "VA_OverheadCommon.ush"
+
+// Packed: health, delayed health, style and flags as 0 to 1
+void MainVS(
+	float3 Anchor : ATTRIBUTE0,
+	float4 Packed : ATTRIBUTE1,
+	uint VertexId : SV_VertexID,
+	out float4 OutLocal : TEXCOORD0,
+	out float4 OutBar : TEXCOORD1,
+	out float4 OutPosition : SV_POSITION)
+{
+	const uint Style = min((uint)round(Packed.z * 255.0), 15u);
+	const float4 Size = BarSize[Style];
+	const float2 PixelSize = Size.xy * PixelScale;
+	const float2 Corner = QuadCorner(VertexId);
+	OutLocal = float4(Corner * PixelSize, PixelSize);
+	OutBar = float4(Packed.x, Packed.y, Style, 0.0);
+
+	float2 Ndc;
+	const bool bInFront = ProjectToNdc(Anchor + float3(0.0, 0.0, Size.w), Ndc);
+	if (!bInFront || any(abs(Ndc) > 1.5))
+	{
+		OutPosition = CulledPosition;
+		return;
+	}
+	const float2 Pixels = float2((Corner.x - 0.5) * PixelSize.x, Size.z * PixelScale + Corner.y * PixelSize.y);
+	OutPosition = OffsetPosition(Ndc, Pixels);
+}
+
+// Local: pixel position in the bar from its bottom left, and the bar size in pixels
+void MainPS(float4 Local : TEXCOORD0, float4 Bar : TEXCOORD1, out float4 OutColor : SV_Target0)
+{
+	const uint Style = min((uint)round(Bar.z), 15u);
+	const float Border = max(1.0, floor(PixelScale));
+	const float2 Inner = Local.xy - Border;
+	const float2 InnerSize = max(Local.zw - 2.0 * Border, 1.0);
+	float4 Color = BarBack[Style];
+	if (all(Inner >= 0.0) && all(Inner <= InnerSize))
+	{
+		const float Fraction = Inner.x / InnerSize.x;
+		if (Fraction < Bar.x)
+		{
+			Color = BarFill[Style];
+		}
+		else if (Fraction < Bar.y)
+		{
+			Color = BarDelayed[Style];
+		}
+	}
+	OutColor = Color;
+}

@@ -613,6 +613,8 @@ FVA_SwarmDamageResult UVA_SwarmHordeSubsystem::DamageFodder(uint32 NetId, float 
 	const float MaxHealth = FMath::Max(UVA_SwarmHordeSettings::Get().FodderHealth, 1.f);
 	Bar.Health = static_cast<uint8>(FMath::Clamp(FMath::CeilToInt32(Health.Health / MaxHealth * 255.f), 0, 255));
 	Bar.LastHitTime = Now;
+	// The overhead gather walks only fodder with this tag
+	EntityManager.Defer().AddTag<FVA_SwarmBarVisibleTag>(Entity);
 	EntityManager.GetFragmentDataChecked<FVA_SwarmClientAnimFragment>(Entity).FlinchTime = Now;
 
 	if (Health.Health <= 0.f)

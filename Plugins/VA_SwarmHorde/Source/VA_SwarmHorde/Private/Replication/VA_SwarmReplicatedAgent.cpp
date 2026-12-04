@@ -55,12 +55,13 @@ namespace VA_SwarmReplication
 	}
 
 	// The bar shows the new health. A drop flinches the fodder, which is how clients see hits they did not make.
-	void ApplyHealth(const FMassEntityView& EntityView, uint8 Health, float Now)
+	void ApplyHealth(const FMassEntityManager& EntityManager, const FMassEntityView& EntityView, uint8 Health, float Now)
 	{
 		FVA_SwarmBarFragment& Bar = EntityView.GetFragmentData<FVA_SwarmBarFragment>();
 		if (Health < Bar.Health)
 		{
 			Bar.LastHitTime = Now;
+			EntityManager.Defer().AddTag<FVA_SwarmBarVisibleTag>(EntityView.GetEntity());
 			EntityView.GetFragmentData<FVA_SwarmClientAnimFragment>().FlinchTime = Now;
 		}
 		Bar.Health = Health;
@@ -78,7 +79,8 @@ namespace VA_SwarmReplication
 		Transform.SetRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(Agent.GetYawDegrees())));
 	}
 
-	void ApplyUpdate(const FMassEntityView& EntityView, const FVA_SwarmReplicatedAgent& Agent, float Now, float FloorZ, float SnapSquared)
+	void ApplyUpdate(const FMassEntityManager& EntityManager, const FMassEntityView& EntityView, const FVA_SwarmReplicatedAgent& Agent, float Now, float FloorZ,
+		float SnapSquared)
 	{
 		const FVector Drawn = EntityView.GetFragmentData<FTransformFragment>().GetTransform().GetLocation();
 		const FVector2f Position = Agent.GetPosition();
@@ -90,7 +92,7 @@ namespace VA_SwarmReplication
 		{
 			EntityView.GetFragmentData<FVA_SwarmNetSampleFragment>().AddSample(MakeSample(Agent, Now));
 		}
-		ApplyHealth(EntityView, Agent.Health, Now);
+		ApplyHealth(EntityManager, EntityView, Agent.Health, Now);
 	}
 } // namespace VA_SwarmReplication
 
@@ -110,9 +112,10 @@ void FVA_SwarmClientBubbleHandler::PostReplicatedAdd(const TArrayView<int32> Add
 		EntityView.GetFragmentData<FVA_SwarmBarFragment>().Health = Agent.Health;
 		EntityView.GetFragmentData<FVA_SwarmClientAnimFragment>().ClipStartTime = Now;
 	};
-	auto SetModifiedEntityData = [Now, FloorZ, SnapSquared](const FMassEntityView& EntityView, const FVA_SwarmReplicatedAgent& Agent)
+	const FMassEntityManager& EntityManager = Serializer->GetEntityManagerChecked();
+	auto SetModifiedEntityData = [&EntityManager, Now, FloorZ, SnapSquared](const FMassEntityView& EntityView, const FVA_SwarmReplicatedAgent& Agent)
 	{
-		VA_SwarmReplication::ApplyUpdate(EntityView, Agent, Now, FloorZ, SnapSquared);
+		VA_SwarmReplication::ApplyUpdate(EntityManager, EntityView, Agent, Now, FloorZ, SnapSquared);
 	};
 	PostReplicatedAddHelper(AddedIndices, AddRequirementsForSpawnQuery, CacheFragmentViewsForSpawnQuery, SetSpawnedEntityData, SetModifiedEntityData);
 }
@@ -124,9 +127,10 @@ void FVA_SwarmClientBubbleHandler::PostReplicatedChange(const TArrayView<int32> 
 	const float FloorZ = Horde && Horde->HasState() ? Horde->GetState().FloorZ : 0.f;
 	const float Now = World->GetTimeSeconds();
 	const float SnapSquared = FMath::Square(UVA_SwarmHordeSettings::Get().SnapDistance);
-	auto SetModifiedEntityData = [Now, FloorZ, SnapSquared](const FMassEntityView& EntityView, const FVA_SwarmReplicatedAgent& Agent)
+	const FMassEntityManager& EntityManager = Serializer->GetEntityManagerChecked();
+	auto SetModifiedEntityData = [&EntityManager, Now, FloorZ, SnapSquared](const FMassEntityView& EntityView, const FVA_SwarmReplicatedAgent& Agent)
 	{
-		VA_SwarmReplication::ApplyUpdate(EntityView, Agent, Now, FloorZ, SnapSquared);
+		VA_SwarmReplication::ApplyUpdate(EntityManager, EntityView, Agent, Now, FloorZ, SnapSquared);
 	};
 	PostReplicatedChangeHelper(ChangedIndices, SetModifiedEntityData);
 }
