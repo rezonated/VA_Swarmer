@@ -12,6 +12,7 @@ public class VA_SwarmHorde : ModuleRules
 		{
 			"Core",
 			"CoreUObject",
+			"DeveloperSettings",
 			"Engine",
 			"MassEntity",
 			"MassCore",
