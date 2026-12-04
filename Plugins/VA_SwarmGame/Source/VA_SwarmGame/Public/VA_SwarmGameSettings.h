@@ -1,0 +1,142 @@
+// Copyright (c) 2026 Vanan Andreas.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DeveloperSettings.h"
+#include "VA_SwarmGameSettings.generated.h"
+
+class AVA_SwarmCharacter;
+class AVA_SwarmElite;
+class UMaterialInterface;
+class UInputAction;
+class UInputMappingContext;
+
+// Game tuning and content references, in Game config. Distances in cm, times in seconds.
+UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "VA Swarm Game"))
+class VA_SWARMGAME_API UVA_SwarmGameSettings : public UDeveloperSettings
+{
+	GENERATED_BODY()
+
+public:
+	static const UVA_SwarmGameSettings& Get() { return *GetDefault<UVA_SwarmGameSettings>(); }
+
+	UPROPERTY(Config, EditAnywhere, Category = "Players")
+	float PlayerHealth = 1000.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Players")
+	int32 MaxPlayers = 4;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Players")
+	float RespawnSeconds = 15.f;
+
+	// A respawn lands on a walkable cell this close to a living teammate
+	UPROPERTY(Config, EditAnywhere, Category = "Players")
+	float RespawnRadius = 300.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Players")
+	float SpawnProtectionSeconds = 3.f;
+
+	// A dead player's ragdoll stays this long
+	UPROPERTY(Config, EditAnywhere, Category = "Players")
+	float PlayerBodySeconds = 5.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Dash")
+	float DashDistance = 600.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Dash")
+	float DashSeconds = 0.25f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Dash")
+	float DashCooldown = 1.5f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Dash")
+	float DashInvulnerableSeconds = 0.3f;
+
+	// Percent of the killer's max health
+	UPROPERTY(Config, EditAnywhere, Category = "Heals")
+	float FodderKillHealPercent = 0.5f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Heals")
+	float EliteKillHealPercent = 10.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Fodder")
+	float FodderAttackDamage = 25.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Elites")
+	float EliteHealth = 2000.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Elites")
+	float EliteScale = 1.75f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Elites")
+	float EliteSpeed = 300.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Elites")
+	float EliteTelegraphSeconds = 1.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Elites")
+	float SlamDamage = 150.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Elites")
+	float SlamRadius = 400.f;
+
+	// An elite this close to its player starts a slam
+	UPROPERTY(Config, EditAnywhere, Category = "Elites")
+	float SlamStartDistance = 350.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Elites")
+	float SlamCooldown = 4.f;
+
+	// Elites alive at once for each living player
+	UPROPERTY(Config, EditAnywhere, Category = "Elites")
+	int32 ElitesPerPlayer = 1;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Elites")
+	float EliteSpawnInterval = 20.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Elites")
+	int32 ElitePoolSize = 8;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Elites")
+	float EliteRagdollSeconds = 4.f;
+
+	// Speed in cm/s the killing hit gives the ragdoll
+	UPROPERTY(Config, EditAnywhere, Category = "Elites")
+	float EliteDeathImpulse = 600.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Presentation")
+	float BarSeconds = 3.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Presentation")
+	int32 DamageNumbersPerRpc = 64;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Presentation")
+	float HitstopSeconds = 0.06f;
+
+	// Damage numbers show this far above the arena floor
+	UPROPERTY(Config, EditAnywhere, Category = "Presentation")
+	float DamageNumberHeight = 200.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftClassPtr<AVA_SwarmCharacter> PlayerCharacterClass;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftClassPtr<AVA_SwarmElite> EliteClass;
+
+	// Decal for the slam telegraph, sized to the slam radius
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftObjectPtr<UMaterialInterface> TelegraphDecal;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftObjectPtr<UInputMappingContext> InputMapping;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftObjectPtr<UInputAction> MoveAction;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftObjectPtr<UInputAction> AimAction;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftObjectPtr<UInputAction> DashAction;
+};

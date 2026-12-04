@@ -3,11 +3,27 @@
 #include "VA_SwarmGameInstance.h"
 
 #include "Engine/Engine.h"
+#include "Engine/World.h"
 #include "GameMapsSettings.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "VA_SwarmGameLog.h"
 
-DEFINE_LOG_CATEGORY_STATIC(LogVA_SwarmGame, Log, All);
+void UVA_SwarmGameInstance::Init()
+{
+	Super::Init();
+	GetEngine()->OnNetworkFailure().AddUObject(this, &UVA_SwarmGameInstance::HandleNetworkFailure);
+	GetEngine()->OnTravelFailure().AddUObject(this, &UVA_SwarmGameInstance::HandleTravelFailure);
+	FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &UVA_SwarmGameInstance::HandlePostLoadMap);
+}
+
+void UVA_SwarmGameInstance::Shutdown()
+{
+	GetEngine()->OnNetworkFailure().RemoveAll(this);
+	GetEngine()->OnTravelFailure().RemoveAll(this);
+	FCoreUObjectDelegates::PostLoadMapWithWorld.RemoveAll(this);
+	Super::Shutdown();
+}
 
 void UVA_SwarmGameInstance::OnStart()
 {
@@ -25,4 +41,38 @@ void UVA_SwarmGameInstance::OnStart()
 
 	UE_LOG(LogVA_SwarmGame, Display, TEXT("Launch travel to %s"), *Url);
 	GetEngine()->SetClientTravel(GetWorld(), *Url, TRAVEL_Absolute);
+}
+
+void UVA_SwarmGameInstance::HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver, ENetworkFailure::Type FailureType, const FString& ErrorString)
+{
+	switch (FailureType)
+	{
+		case ENetworkFailure::OutdatedClient:
+		case ENetworkFailure::OutdatedServer:
+			FailureMessage = NSLOCTEXT("VA_Swarm", "VersionMismatch", "The host runs another version of the game.");
+			break;
+		case ENetworkFailure::ConnectionLost:
+			FailureMessage = NSLOCTEXT("VA_Swarm", "HostLeft", "The connection to the host was lost. The host may have quit.");
+			break;
+		default:
+			FailureMessage = ErrorString.Contains(TEXT("Server full")) ? NSLOCTEXT("VA_Swarm", "ServerFull", "The match is full.")
+																	   : NSLOCTEXT("VA_Swarm", "ConnectFailed", "Could not connect to the host.");
+			break;
+	}
+	UE_LOG(LogVA_SwarmGame, Warning, TEXT("Network failure %s: %s"), ENetworkFailure::ToString(FailureType), *ErrorString);
+}
+
+void UVA_SwarmGameInstance::HandleTravelFailure(UWorld* World, ETravelFailure::Type FailureType, const FString& ErrorString)
+{
+	FailureMessage = NSLOCTEXT("VA_Swarm", "TravelFailed", "Could not load the match.");
+	UE_LOG(LogVA_SwarmGame, Warning, TEXT("Travel failure %s: %s"), ETravelFailure::ToString(FailureType), *ErrorString);
+}
+
+void UVA_SwarmGameInstance::HandlePostLoadMap(UWorld* World)
+{
+	// A client that reached a match has no failure to show
+	if (World && World->GetNetMode() == NM_Client)
+	{
+		FailureMessage = FText::GetEmpty();
+	}
 }

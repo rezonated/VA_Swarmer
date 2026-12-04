@@ -623,6 +623,16 @@ void UVA_SwarmHordeSubsystem::SetSpawningEnabled(bool bEnabled)
 	State->bSpawning = bEnabled;
 }
 
+APlayerController* UVA_SwarmHordeSubsystem::GetPlayerController(int32 Player) const
+{
+	return State && Player >= 0 && Player < VA_SwarmHorde::MaxPlayers ? State->Players[Player].Controller.Get() : nullptr;
+}
+
+float UVA_SwarmHordeSubsystem::GetFloorZ() const
+{
+	return State ? State->FloorZ : 0.f;
+}
+
 int32 UVA_SwarmHordeSubsystem::GetNumFodder() const
 {
 	return !State ? 0 : bHost ? State->NetIdToEntity.Num() : State->NumGridFodder;

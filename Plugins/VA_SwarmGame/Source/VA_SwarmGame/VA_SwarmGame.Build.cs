@@ -29,7 +29,8 @@ public class VA_SwarmGame : ModuleRules
 			"VA_ComboSequencerTracer",
 		});
 
-		PrivateDependencyModuleNames.Add("EngineSettings");
+		PublicDependencyModuleNames.Add("DeveloperSettings");
+		PrivateDependencyModuleNames.AddRange(new string[] { "EngineSettings", "InputCore" });
 
 		SetupIrisSupport(Target);
 	}

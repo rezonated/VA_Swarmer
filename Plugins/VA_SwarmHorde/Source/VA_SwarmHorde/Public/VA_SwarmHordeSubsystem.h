@@ -36,6 +36,7 @@ public:
 	int32 RegisterPlayer(APlayerController& Controller);
 	void UnregisterPlayer(const APlayerController& Controller);
 	int32 FindPlayer(const AController* Controller) const;
+	APlayerController* GetPlayerController(int32 Player) const;
 
 	// Host. Dead, hidden-tab and spawn-protected players get no ring slots or tokens, and hidden players get no death records. The flow field
 	// leads to every alive player.
@@ -65,6 +66,9 @@ public:
 	int32 GetNumFodder() const;
 
 	bool IsHost() const { return bHost; }
+
+	// Height of the arena floor under its center
+	float GetFloorZ() const;
 
 	// For the horde's processors and replication
 	FVA_SwarmHordeState& GetState() const { return *State; }

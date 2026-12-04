@@ -6,6 +6,15 @@
 #include "Mass/EntityElementTypes.h"
 #include "VA_SwarmBarTypes.generated.h"
 
+// Bar style indices in the overhead style set
+namespace VA_SwarmBarStyles
+{
+	inline constexpr uint8 Fodder = 0;
+	inline constexpr uint8 Elite = 1;
+	inline constexpr uint8 Player = 2;
+	inline constexpr uint8 LocalPlayer = 3;
+} // namespace VA_SwarmBarStyles
+
 // What an overhead bar of a fodder shows. Written on hit and as the delayed health catches up.
 USTRUCT()
 struct VA_SWARMCORE_API FVA_SwarmBarFragment : public FMassFragment
