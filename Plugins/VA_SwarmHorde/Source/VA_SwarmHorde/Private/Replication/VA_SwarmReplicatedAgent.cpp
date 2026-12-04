@@ -8,6 +8,7 @@
 #include "MassEntityView.h"
 #include "MassReplicationSubsystem.h"
 #include "Net/UnrealNetwork.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "VA_SwarmBarTypes.h"
 #include "VA_SwarmHordeSettings.h"
 #include "VA_SwarmHordeState.h"
@@ -17,6 +18,9 @@
 #include UE_INLINE_GENERATED_CPP_BY_NAME(VA_SwarmReplicatedAgent)
 
 DEFINE_LOG_CATEGORY_STATIC(LogVA_SwarmReplication, Log, All);
+
+// Fodder updates a client received. S3 divides the host's Iris bytes for the block carriers by this count.
+CSV_DEFINE_CATEGORY(VA_SwarmNet, true);
 
 bool FVA_SwarmReplicatedAgent::Pack(const FVector2f& Position, float YawDegrees, EVA_SwarmFodderState InState, uint8 InHealth)
 {
@@ -133,6 +137,7 @@ void FVA_SwarmClientBubbleHandler::PostReplicatedAdd(const TArrayView<int32> Add
 	};
 	PostReplicatedAddHelper(AddedIndices, AddRequirementsForSpawnQuery, CacheFragmentViewsForSpawnQuery, SetSpawnedEntityData, SetModifiedEntityData);
 	RemovePending(FinalSize);
+	CSV_CUSTOM_STAT(VA_SwarmNet, FodderUpdates, AddedIndices.Num(), ECsvCustomStatOp::Accumulate);
 }
 
 void FVA_SwarmClientBubbleHandler::PostReplicatedChange(const TArrayView<int32> ChangedIndices, int32 FinalSize)
@@ -148,6 +153,7 @@ void FVA_SwarmClientBubbleHandler::PostReplicatedChange(const TArrayView<int32> 
 		VA_SwarmReplication::ApplyUpdate(EntityManager, EntityView, Agent, Now, FloorZ, SnapSquared);
 	};
 	PostReplicatedChangeHelper(ChangedIndices, SetModifiedEntityData);
+	CSV_CUSTOM_STAT(VA_SwarmNet, FodderUpdates, ChangedIndices.Num(), ECsvCustomStatOp::Accumulate);
 }
 
 void FVA_SwarmClientBubbleHandler::PreReplicatedRemove(const TArrayView<int32> RemovedIndices, int32 FinalSize)
