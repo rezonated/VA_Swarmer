@@ -18,6 +18,7 @@
 #include "Misc/EngineVersion.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "ParseExecCommands.h"
 #include "RHI.h"
 #include "RHIStrings.h"
 #include "RenderCore.h"
@@ -48,6 +49,7 @@ void UVA_SwarmBenchSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	bRamp = FParse::Param(CommandLine, TEXT("SwarmRamp"));
 	const bool bScene = FParse::Value(CommandLine, TEXT("SwarmScene="), SceneName);
 	FParse::Value(CommandLine, TEXT("SwarmPlayers="), RequiredPlayers);
+	PendingExec = ParseExecCommands::ParseExecCmdsFromCommandLine(TEXT("SwarmExec"));
 
 	if (bRamp)
 	{
@@ -84,7 +86,7 @@ void UVA_SwarmBenchSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		Rows.Reserve(FMath::CeilToInt32(CaptureSeconds * 120.0) + 1024);
 	}
 
-	if (bRamp || bScene || bAutopilot)
+	if (bRamp || bScene || bAutopilot || !PendingExec.IsEmpty())
 	{
 		TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UVA_SwarmBenchSubsystem::Tick));
 	}
@@ -183,6 +185,16 @@ bool UVA_SwarmBenchSubsystem::Tick(float DeltaTime)
 	if (bAutopilot)
 	{
 		EnsureAutopilot(*World);
+	}
+	const UVA_SwarmHordeSubsystem* Horde = World->GetSubsystem<UVA_SwarmHordeSubsystem>();
+	if (!PendingExec.IsEmpty() && Horde && Horde->IsHost() && Horde->GetNumFodder() > 0)
+	{
+		for (const FString& Command : PendingExec)
+		{
+			UE_LOG(LogVA_SwarmBench, Display, TEXT("SwarmExec: %s"), *Command);
+			GEngine->Exec(World, *Command);
+		}
+		PendingExec.Empty();
 	}
 	if (bFinished || (!bRamp && SceneName.IsEmpty()) || World->GetNetMode() == NM_Client)
 	{

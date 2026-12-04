@@ -27,6 +27,8 @@ class UVA_SwarmAutopilotComponent;
 //
 // Host: -SwarmPlayers=<n> waits for n players before the scene or the ramp starts. -SwarmSpikeS8 adds the S8 component to each remote player.
 //
+// Host: -SwarmExec="<command>,<command>" runs console commands once the arena has fodder, in the format of -ExecCmds, which Shipping builds ignore.
+//
 // Any machine: -SwarmAutopilot=<seed> drives the local player (UVA_SwarmAutopilotComponent), and -SwarmAutopilotRadius=<cm> sets its range.
 UCLASS()
 class UVA_SwarmBenchSubsystem : public UGameInstanceSubsystem
@@ -100,6 +102,7 @@ private:
 	bool bCapturing = false;
 	bool bFinished = false;
 	bool bSpikeS8 = false;
+	TArray<FString> PendingExec;
 
 	bool bRamp = false;
 	bool bRampHolding = false;
