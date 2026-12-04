@@ -32,6 +32,8 @@ AVA_SwarmCharacter::AVA_SwarmCharacter(const FObjectInitializer& ObjectInitializ
 	Movement->RotationRate = FRotator(0.0, 1080.0, 0.0);
 
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -90.0), FRotator(0.0, -90.0, 0.0));
+	// The slam telegraph decal colors the floor, not the characters standing on it
+	GetMesh()->SetReceivesDecals(false);
 
 	// A fixed top-down view along +X with a fixed vertical field of view, so wider windows see more to the sides
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));

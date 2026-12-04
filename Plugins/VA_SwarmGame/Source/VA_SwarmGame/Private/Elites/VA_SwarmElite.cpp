@@ -51,6 +51,8 @@ AVA_SwarmElite::AVA_SwarmElite(const FObjectInitializer& ObjectInitializer) : Su
 	GetCapsuleComponent()->SetCollisionObjectType(VA_SwarmElitePrivate::EliteChannel);
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -90.0), FRotator(0.0, -90.0, 0.0));
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// The slam telegraph decal colors the floor, not the characters standing on it
+	GetMesh()->SetReceivesDecals(false);
 
 	AbilitySystem = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystem"));
 	AbilitySystem->SetIsReplicated(true);
