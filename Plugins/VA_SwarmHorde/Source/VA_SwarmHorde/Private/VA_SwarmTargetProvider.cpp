@@ -104,6 +104,8 @@ void FVA_SwarmTargetProvider::FindTargets(TConstArrayView<FVA_TraceTargetQuery> 
 	{
 		return;
 	}
+	const double StartTime = FPlatformTime::Seconds();
+	double ListenerSeconds = 0.0;
 	FVA_SwarmHordeState& S = HordePtr->GetState();
 	const UVA_SwarmHordeSettings& Settings = UVA_SwarmHordeSettings::Get();
 	const double Now = World->GetTimeSeconds();
@@ -136,6 +138,7 @@ void FVA_SwarmTargetProvider::FindTargets(TConstArrayView<FVA_TraceTargetQuery> 
 			bRewind = true;
 		}
 
+		const int32 FirstHit = OutHits.Num();
 		float Reach = static_cast<float>(Query.Shape.GetExtent().Size());
 		if (bRewind)
 		{
@@ -200,5 +203,13 @@ void FVA_SwarmTargetProvider::FindTargets(TConstArrayView<FVA_TraceTargetQuery> 
 				Hit.TargetId = 1;
 			}
 		}
+
+		if (HordePtr->OnProviderQuery.IsBound())
+		{
+			const double ListenerStart = FPlatformTime::Seconds();
+			HordePtr->OnProviderQuery.Broadcast(Query, ViewTime, bRewind, TConstArrayView<FVA_TraceHit>(OutHits).RightChop(FirstHit));
+			ListenerSeconds += FPlatformTime::Seconds() - ListenerStart;
+		}
 	}
+	BusySeconds += FPlatformTime::Seconds() - StartTime - ListenerSeconds;
 }

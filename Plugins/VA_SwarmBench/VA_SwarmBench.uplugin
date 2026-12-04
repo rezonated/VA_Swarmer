@@ -20,6 +20,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "GameplayAbilities",
+			"Enabled": true
+		},
+		{
 			"Name": "Niagara",
 			"Enabled": true
 		},
@@ -29,6 +33,10 @@
 		},
 		{
 			"Name": "VA_SwarmHorde",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_Tracer",
 			"Enabled": true
 		}
 	]

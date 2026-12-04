@@ -204,3 +204,19 @@ struct FVA_SwarmDamageResult
 	bool bHit = false;
 	bool bKilled = false;
 };
+
+// A fodder's network id and floor position, for the bench spikes
+struct FVA_SwarmFodderSample
+{
+	FVector2f Position = FVector2f::ZeroVector;
+	uint32 NetId = 0;
+};
+
+// The render feed of one frame, one entry per drawn fodder and body. Clip values pack the clip, the launch bit and the hit direction.
+struct FVA_SwarmRenderFeedView
+{
+	TConstArrayView<FVector3f> Positions;
+	TConstArrayView<float> Yaws;
+	TConstArrayView<int32> Clips;
+	TConstArrayView<float> ClipStarts;
+};

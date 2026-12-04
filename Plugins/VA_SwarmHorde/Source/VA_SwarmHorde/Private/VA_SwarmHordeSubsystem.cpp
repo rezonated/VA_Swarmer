@@ -641,6 +641,52 @@ float UVA_SwarmHordeSubsystem::GetFloorZ() const
 	return State ? State->FloorZ : 0.f;
 }
 
+double UVA_SwarmHordeSubsystem::GetProviderSeconds() const
+{
+	return State && State->Provider ? State->Provider->GetBusySeconds() : 0.0;
+}
+
+void UVA_SwarmHordeSubsystem::GetFodderSamples(TArray<FVA_SwarmFodderSample>& Out, TOptional<double> RewindTime) const
+{
+	Out.Reset();
+	if (!State)
+	{
+		return;
+	}
+	const FVA_SwarmHordeState& S = *State;
+	const bool bRewind = RewindTime.IsSet() && bHost;
+	Out.SetNumUninitialized(S.NumGridFodder);
+	for (int32 Entry = 0; Entry < S.NumGridFodder; ++Entry)
+	{
+		FVA_SwarmFodderSample& Sample = Out[Entry];
+		Sample.NetId = S.GridNetIds[Entry];
+		Sample.Position = S.GridPositions[Entry];
+		if (bRewind)
+		{
+			S.History.Sample(S.GridEntities[Entry].Index, RewindTime.GetValue(), Sample.Position);
+		}
+	}
+}
+
+bool UVA_SwarmHordeSubsystem::SampleFodderHistory(uint32 NetId, double Time, FVector2f& OutPosition) const
+{
+	const FMassEntityHandle* Entity = State && bHost ? State->NetIdToEntity.Find(NetId) : nullptr;
+	return Entity && Entity->Index < State->History.NumRows() && State->History.Sample(Entity->Index, Time, OutPosition);
+}
+
+FVA_SwarmRenderFeedView UVA_SwarmHordeSubsystem::GetRenderFeed() const
+{
+	FVA_SwarmRenderFeedView View;
+	if (State)
+	{
+		View.Positions = State->FeedPositions;
+		View.Yaws = State->FeedYaws;
+		View.Clips = State->FeedClips;
+		View.ClipStarts = State->FeedClipStarts;
+	}
+	return View;
+}
+
 int32 UVA_SwarmHordeSubsystem::GetNumFodder() const
 {
 	return !State ? 0 : bHost ? State->NetIdToEntity.Num() : State->NumGridFodder;

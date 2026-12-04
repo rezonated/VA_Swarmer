@@ -21,29 +21,78 @@
 #include "RHI.h"
 #include "RHIStrings.h"
 #include "RenderCore.h"
+#include "Spikes/VA_SwarmSpikeS8.h"
 #include "UnrealClient.h"
+#include "VA_SwarmAutopilotComponent.h"
+#include "VA_SwarmHordeSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogVA_SwarmBench, Log, All);
+
+namespace VA_SwarmBench
+{
+	/** Goal 2: 95% of frames take 16.7 ms or less */
+	constexpr float FrameBudgetMs = 16.7f;
+	constexpr float MaxSlowShare = 0.05f;
+	constexpr double RampFillSeconds = 60.0;
+	constexpr double UploadShare = 0.8;
+} // namespace VA_SwarmBench
 
 void UVA_SwarmBenchSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 
-	if (!FParse::Value(FCommandLine::Get(), TEXT("SwarmScene="), SceneName))
-	{
-		return;
-	}
-	if (SceneName != TEXT("Fight5m"))
-	{
-		UE_LOG(LogVA_SwarmBench, Warning, TEXT("Unknown scene %s, recording it with the Fight5m timeline"), *SceneName);
-	}
-	FParse::Value(FCommandLine::Get(), TEXT("SwarmSceneSeconds="), CaptureSeconds);
+	const TCHAR* CommandLine = FCommandLine::Get();
+	bAutopilot = FParse::Value(CommandLine, TEXT("SwarmAutopilot="), AutopilotSeed) || FParse::Param(CommandLine, TEXT("SwarmAutopilot"));
+	FParse::Value(CommandLine, TEXT("SwarmAutopilotRadius="), AutopilotRadius);
+	bSpikeS8 = FParse::Param(CommandLine, TEXT("SwarmSpikeS8"));
+	bRamp = FParse::Param(CommandLine, TEXT("SwarmRamp"));
+	const bool bScene = FParse::Value(CommandLine, TEXT("SwarmScene="), SceneName);
+	FParse::Value(CommandLine, TEXT("SwarmPlayers="), RequiredPlayers);
 
-	// At 120 FPS for the whole scene, so no frame of the recording allocates
-	Rows.Reserve(FMath::CeilToInt32(CaptureSeconds * 120.0) + 1024);
-	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UVA_SwarmBenchSubsystem::Tick));
-	PostLoginHandle = FGameModeEvents::GameModePostLoginEvent.AddUObject(this, &UVA_SwarmBenchSubsystem::OnPostLogin);
-	LogoutHandle = FGameModeEvents::GameModeLogoutEvent.AddUObject(this, &UVA_SwarmBenchSubsystem::OnLogout);
+	if (bRamp)
+	{
+		FParse::Value(CommandLine, TEXT("SwarmRampStart="), RampCap);
+		FParse::Value(CommandLine, TEXT("SwarmRampStep="), RampStep);
+		FParse::Value(CommandLine, TEXT("SwarmRampMax="), RampMax);
+		FParse::Value(CommandLine, TEXT("SwarmRampHold="), RampHoldSeconds);
+		double UploadKbps = 0.0;
+		if (FParse::Value(CommandLine, TEXT("SwarmUploadKbps="), UploadKbps) && UploadKbps > 0.0)
+		{
+			UploadBudgetBytes = UploadKbps * 1000.0 / 8.0 * VA_SwarmBench::UploadShare / MaxClients;
+		}
+		else
+		{
+			UE_LOG(LogVA_SwarmBench, Warning, TEXT("Ramp: no -SwarmUploadKbps, so the bandwidth limit is off"));
+		}
+		SceneName = TEXT("Ramp");
+		// The horde fills to the start cap during the warmup, not to the default cap
+		if (IConsoleVariable* FodderCap = GetFodderCap())
+		{
+			FodderCap->Set(RampCap, ECVF_SetByCode);
+		}
+		// 20 minutes at 120 FPS
+		Rows.Reserve(144000);
+	}
+	else if (bScene)
+	{
+		if (SceneName != TEXT("Fight5m"))
+		{
+			UE_LOG(LogVA_SwarmBench, Warning, TEXT("Unknown scene %s, recording it with the Fight5m timeline"), *SceneName);
+		}
+		FParse::Value(CommandLine, TEXT("SwarmSceneSeconds="), CaptureSeconds);
+		// At 120 FPS for the whole scene, so no frame of the recording allocates
+		Rows.Reserve(FMath::CeilToInt32(CaptureSeconds * 120.0) + 1024);
+	}
+
+	if (bRamp || bScene || bAutopilot)
+	{
+		TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UVA_SwarmBenchSubsystem::Tick));
+	}
+	if (bRamp || bScene || bSpikeS8)
+	{
+		PostLoginHandle = FGameModeEvents::GameModePostLoginEvent.AddUObject(this, &UVA_SwarmBenchSubsystem::OnPostLogin);
+		LogoutHandle = FGameModeEvents::GameModeLogoutEvent.AddUObject(this, &UVA_SwarmBenchSubsystem::OnLogout);
+	}
 }
 
 void UVA_SwarmBenchSubsystem::Deinitialize()
@@ -54,9 +103,23 @@ void UVA_SwarmBenchSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
+IConsoleVariable* UVA_SwarmBenchSubsystem::GetFodderCap() const
+{
+	static IConsoleVariable* const FodderCap = IConsoleManager::Get().FindConsoleVariable(TEXT("VA.Swarm.MaxFodder"));
+	return FodderCap;
+}
+
 void UVA_SwarmBenchSubsystem::OnPostLogin(AGameModeBase* GameMode, APlayerController* NewPlayer)
 {
 	if (!NewPlayer || NewPlayer->IsLocalController())
+	{
+		return;
+	}
+	if (bSpikeS8)
+	{
+		NewObject<UVA_SwarmSpikeS8Component>(NewPlayer)->RegisterComponent();
+	}
+	if (!bRamp && SceneName.IsEmpty())
 	{
 		return;
 	}
@@ -95,10 +158,33 @@ void UVA_SwarmBenchSubsystem::ReceiveClientReport(const APlayerController* Contr
 	}
 }
 
+void UVA_SwarmBenchSubsystem::EnsureAutopilot(UWorld& World)
+{
+	if (Autopilot.IsValid())
+	{
+		return;
+	}
+	if (APlayerController* Controller = GetGameInstance()->GetFirstLocalPlayerController(&World))
+	{
+		UVA_SwarmAutopilotComponent* Component = NewObject<UVA_SwarmAutopilotComponent>(Controller);
+		Component->Configure(AutopilotSeed, AutopilotRadius);
+		Component->RegisterComponent();
+		Autopilot = Component;
+	}
+}
+
 bool UVA_SwarmBenchSubsystem::Tick(float DeltaTime)
 {
-	const UWorld* World = GetGameInstance()->GetWorld();
-	if (bFinished || !World || !World->HasBegunPlay() || World->GetNetMode() == NM_Client)
+	UWorld* World = GetGameInstance()->GetWorld();
+	if (!World || !World->HasBegunPlay())
+	{
+		return true;
+	}
+	if (bAutopilot)
+	{
+		EnsureAutopilot(*World);
+	}
+	if (bFinished || (!bRamp && SceneName.IsEmpty()) || World->GetNetMode() == NM_Client)
 	{
 		return true;
 	}
@@ -106,13 +192,32 @@ bool UVA_SwarmBenchSubsystem::Tick(float DeltaTime)
 	const double Now = FPlatformTime::Seconds();
 	if (SceneStart == 0.0)
 	{
+		const AGameStateBase* GameState = World->GetGameState();
+		if (!GameState || GameState->PlayerArray.Num() < RequiredPlayers)
+		{
+			return true;
+		}
 		SceneStart = Now;
-		UE_LOG(LogVA_SwarmBench, Display, TEXT("Scene %s: recording starts in %.0f s and lasts %.0f s"), *SceneName, WarmupSeconds, CaptureSeconds);
+		UE_LOG(LogVA_SwarmBench, Display, TEXT("%s: %d players, recording starts in %.0f s"), *SceneName, GameState->PlayerArray.Num(), WarmupSeconds);
 	}
+	if (bRamp)
+	{
+		TickRamp(Now);
+	}
+	else
+	{
+		TickScene(Now);
+	}
+	return true;
+}
+
+void UVA_SwarmBenchSubsystem::TickScene(double Now)
+{
 	if (!bCapturing && Now - SceneStart >= WarmupSeconds)
 	{
 		bCapturing = true;
 		CaptureStart = Now;
+		UE_LOG(LogVA_SwarmBench, Display, TEXT("Scene %s: recording for %.0f s"), *SceneName, CaptureSeconds);
 	}
 	if (bCapturing)
 	{
@@ -122,7 +227,124 @@ bool UVA_SwarmBenchSubsystem::Tick(float DeltaTime)
 			FinishScene();
 		}
 	}
-	return true;
+}
+
+void UVA_SwarmBenchSubsystem::StartRampStep(int32 Cap, double Now)
+{
+	RampCap = Cap;
+	bRampHolding = false;
+	RampPhaseStart = Now;
+	if (IConsoleVariable* FodderCap = GetFodderCap())
+	{
+		FodderCap->Set(Cap, ECVF_SetByCode);
+	}
+	UE_LOG(LogVA_SwarmBench, Display, TEXT("Ramp: cap %d"), Cap);
+}
+
+void UVA_SwarmBenchSubsystem::TickRamp(double Now)
+{
+	if (!bCapturing)
+	{
+		if (Now - SceneStart < WarmupSeconds)
+		{
+			return;
+		}
+		bCapturing = true;
+		CaptureStart = Now;
+		StartRampStep(RampCap, Now);
+	}
+	RecordFrame(Now);
+
+	const UWorld* World = GetGameInstance()->GetWorld();
+	const UVA_SwarmHordeSubsystem* Horde = World ? World->GetSubsystem<UVA_SwarmHordeSubsystem>() : nullptr;
+	const int32 Live = Horde ? Horde->GetNumFodder() : 0;
+	if (!bRampHolding)
+	{
+		if (Live >= RampCap)
+		{
+			bRampHolding = true;
+			RampPhaseStart = Now;
+			HoldFirstRow = Rows.Num();
+		}
+		else if (Now - RampPhaseStart > VA_SwarmBench::RampFillSeconds)
+		{
+			FinishRamp(FString::Printf(TEXT("the live count stayed at %d under the cap of %d for %.0f s"), Live, RampCap, VA_SwarmBench::RampFillSeconds));
+		}
+		return;
+	}
+	if (Now - RampPhaseStart < RampHoldSeconds)
+	{
+		return;
+	}
+
+	FRampStep& Step = RampSteps.AddDefaulted_GetRef();
+	Step.Cap = RampCap;
+	MeasureRampHold(Step);
+	UE_LOG(LogVA_SwarmBench, Display, TEXT("Ramp: cap %d host p95 %.2f ms, client slow shares %.3f %.3f %.3f, out bytes/s %.0f %.0f %.0f: %s"), Step.Cap,
+		Step.HostP95Ms, Step.ClientSlowShare[0], Step.ClientSlowShare[1], Step.ClientSlowShare[2], Step.ClientOutBytesPerSecond[0],
+		Step.ClientOutBytesPerSecond[1], Step.ClientOutBytesPerSecond[2], Step.Failure.IsEmpty() ? TEXT("pass") : *Step.Failure);
+	if (!Step.Failure.IsEmpty())
+	{
+		FinishRamp(Step.Failure);
+		return;
+	}
+	LastPassingCap = RampCap;
+	if (RampCap + RampStep > RampMax)
+	{
+		FinishRamp(FString::Printf(TEXT("the next cap is over -SwarmRampMax=%d"), RampMax));
+		return;
+	}
+	StartRampStep(RampCap + RampStep, Now);
+}
+
+void UVA_SwarmBenchSubsystem::MeasureRampHold(FRampStep& Step)
+{
+	const TConstArrayView<FRow> Hold = TConstArrayView<FRow>(Rows).RightChop(HoldFirstRow);
+	Scratch.Reset();
+	for (const FRow& Row : Hold)
+	{
+		Scratch.Add(Row.FrameMs);
+	}
+	Scratch.Sort();
+	Step.HostP95Ms = Scratch.IsEmpty() ? 0.f : Scratch[FMath::Min(Scratch.Num() - 1, FMath::FloorToInt32(Scratch.Num() * 0.95f))];
+	if (Step.HostP95Ms > VA_SwarmBench::FrameBudgetMs)
+	{
+		Step.Failure = FString::Printf(TEXT("host p95 %.2f ms over %.1f ms"), Step.HostP95Ms, VA_SwarmBench::FrameBudgetMs);
+	}
+
+	for (int32 Client = 0; Client < MaxClients; ++Client)
+	{
+		int32 Frames = 0;
+		int32 SlowFrames = 0;
+		double OutBytes = 0.0;
+		int32 OutRows = 0;
+		for (const FRow& Row : Hold)
+		{
+			Frames += Row.ClientFrames[Client];
+			SlowFrames += Row.ClientSlowFrames[Client];
+			if (Row.OutBytesPerSecond[Client] > 0)
+			{
+				OutBytes += Row.OutBytesPerSecond[Client];
+				++OutRows;
+			}
+		}
+		Step.ClientSlowShare[Client] = Frames > 0 ? static_cast<float>(SlowFrames) / Frames : 0.f;
+		Step.ClientOutBytesPerSecond[Client] = OutRows > 0 ? static_cast<float>(OutBytes / OutRows) : 0.f;
+		if (!Step.Failure.IsEmpty())
+		{
+			continue;
+		}
+		if (Step.ClientSlowShare[Client] > VA_SwarmBench::MaxSlowShare)
+		{
+			Step.Failure = FString::Printf(
+				TEXT("client %d has %.1f%% of frames over %.1f ms"), Client + 1, Step.ClientSlowShare[Client] * 100.f, VA_SwarmBench::FrameBudgetMs);
+		}
+		else if (UploadBudgetBytes > 0.0 && Step.ClientOutBytesPerSecond[Client] > UploadBudgetBytes)
+		{
+			Step.Failure = FString::Printf(
+				TEXT("client %d connection sends %.0f bytes/s, over the budget of %.0f"), Client + 1, Step.ClientOutBytesPerSecond[Client], UploadBudgetBytes);
+		}
+	}
 }
 
 void UVA_SwarmBenchSubsystem::RecordFrame(double Now)
@@ -138,6 +360,10 @@ void UVA_SwarmBenchSubsystem::RecordFrame(double Now)
 	const UWorld* World = GetGameInstance()->GetWorld();
 	const AGameStateBase* GameState = World ? World->GetGameState() : nullptr;
 	Row.Players = GameState ? static_cast<uint8>(GameState->PlayerArray.Num()) : 0;
+	const UVA_SwarmHordeSubsystem* Horde = World ? World->GetSubsystem<UVA_SwarmHordeSubsystem>() : nullptr;
+	Row.Fodder = Horde ? Horde->GetNumFodder() : 0;
+	const IConsoleVariable* FodderCap = GetFodderCap();
+	Row.Cap = FodderCap ? FodderCap->GetInt() : 0;
 
 	for (int32 Index = 0; Index < MaxClients; ++Index)
 	{
@@ -154,7 +380,7 @@ void UVA_SwarmBenchSubsystem::RecordFrame(double Now)
 	}
 }
 
-FString UVA_SwarmBenchSubsystem::BuildMetadata() const
+FString UVA_SwarmBenchSubsystem::BuildCsv(const TCHAR* Mode) const
 {
 	FIntPoint Resolution = FIntPoint::ZeroValue;
 	if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport)
@@ -163,30 +389,30 @@ FString UVA_SwarmBenchSubsystem::BuildMetadata() const
 	}
 	FString FeatureLevel;
 	GetFeatureLevelName(GMaxRHIFeatureLevel, FeatureLevel);
-	const IConsoleVariable* FodderCap = IConsoleManager::Get().FindConsoleVariable(TEXT("VA.Swarm.MaxFodder"));
+	const IConsoleVariable* FodderCap = GetFodderCap();
 
-	TStringBuilder<1024> Text;
-	Text << TEXT("# VA_Swarmer bench capture\n");
-	Text << TEXT("# Scene=") << SceneName << TEXT("\n");
-	Text << TEXT("# RHI=") << (GDynamicRHI ? GDynamicRHI->GetName() : TEXT("None")) << TEXT("\n");
-	Text << TEXT("# FeatureLevel=") << FeatureLevel << TEXT("\n");
-	Text << TEXT("# ShaderPlatform=") << LexToString(GMaxRHIShaderPlatform) << TEXT("\n");
-	Text << TEXT("# RenderResolution=") << Resolution.X << TEXT("x") << Resolution.Y << TEXT("\n");
-	Text << TEXT("# BuildConfiguration=") << LexToString(FApp::GetBuildConfiguration()) << TEXT("\n");
-	Text << TEXT("# EngineChangelist=") << FEngineVersion::Current().GetChangelist() << TEXT("\n");
-	Text << TEXT("# FodderCap=") << (FodderCap ? FodderCap->GetInt() : 0) << TEXT("\n");
-	Text << TEXT("# CaptureSeconds=") << CaptureSeconds << TEXT("\n");
-	return FString(Text.ToView());
-}
+	TStringBuilder<1024> Header;
+	Header << TEXT("# VA_Swarmer bench capture\n");
+	Header << TEXT("# Mode=") << Mode << TEXT("\n");
+	Header << TEXT("# Scene=") << SceneName << TEXT("\n");
+	Header << TEXT("# RHI=") << (GDynamicRHI ? GDynamicRHI->GetName() : TEXT("None")) << TEXT("\n");
+	Header << TEXT("# FeatureLevel=") << FeatureLevel << TEXT("\n");
+	Header << TEXT("# ShaderPlatform=") << LexToString(GMaxRHIShaderPlatform) << TEXT("\n");
+	Header << TEXT("# RenderResolution=") << Resolution.X << TEXT("x") << Resolution.Y << TEXT("\n");
+	Header << TEXT("# BuildConfiguration=") << LexToString(FApp::GetBuildConfiguration()) << TEXT("\n");
+	Header << TEXT("# EngineChangelist=") << FEngineVersion::Current().GetChangelist() << TEXT("\n");
+	Header << TEXT("# FodderCap=") << (FodderCap ? FodderCap->GetInt() : 0) << TEXT("\n");
+	Header << TEXT("# CaptureSeconds=") << CaptureSeconds << TEXT("\n");
+	if (bRamp)
+	{
+		Header << TEXT("# RampStep=") << RampStep << TEXT("\n");
+		Header << TEXT("# RampHoldSeconds=") << RampHoldSeconds << TEXT("\n");
+		Header << TEXT("# UploadBudgetBytesPerSecond=") << UploadBudgetBytes << TEXT("\n");
+	}
 
-void UVA_SwarmBenchSubsystem::FinishScene()
-{
-	bFinished = true;
-	bCapturing = false;
-
-	FString Text = BuildMetadata();
-	Text.Reserve(Text.Len() + Rows.Num() * 160);
-	Text += TEXT("Seconds,FrameMs,GameMs,RenderMs,RhiMs,GpuMs,Players");
+	FString Text(Header.ToView());
+	Text.Reserve(Text.Len() + Rows.Num() * 180);
+	Text += TEXT("Seconds,FrameMs,GameMs,RenderMs,RhiMs,GpuMs,Players,Fodder,Cap");
 	for (int32 Index = 1; Index <= MaxClients; ++Index)
 	{
 		Text += FString::Printf(TEXT(",C%dOutBytesPerSecond,C%dP95Ms,C%dFrames,C%dSlowFrames"), Index, Index, Index, Index);
@@ -194,8 +420,8 @@ void UVA_SwarmBenchSubsystem::FinishScene()
 	Text += TEXT("\n");
 	for (const FRow& Row : Rows)
 	{
-		Text += FString::Printf(TEXT("%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%d"), Row.Seconds, Row.FrameMs, Row.GameMs, Row.RenderMs, Row.RhiMs, Row.GpuMs,
-			static_cast<int32>(Row.Players));
+		Text += FString::Printf(TEXT("%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d,%d"), Row.Seconds, Row.FrameMs, Row.GameMs, Row.RenderMs, Row.RhiMs, Row.GpuMs,
+			static_cast<int32>(Row.Players), Row.Fodder, Row.Cap);
 		for (int32 Index = 0; Index < MaxClients; ++Index)
 		{
 			Text += FString::Printf(TEXT(",%d,%.3f,%d,%d"), Row.OutBytesPerSecond[Index], Row.ClientP95Ms[Index], static_cast<int32>(Row.ClientFrames[Index]),
@@ -203,12 +429,54 @@ void UVA_SwarmBenchSubsystem::FinishScene()
 		}
 		Text += TEXT("\n");
 	}
+	return Text;
+}
 
+FString UVA_SwarmBenchSubsystem::SaveCsv(const FString& Prefix, const TCHAR* Mode) const
+{
 	const FString Path =
-		FPaths::ProjectSavedDir() / TEXT("Swarm") / FString::Printf(TEXT("%s_%s.csv"), *SceneName, *FDateTime::Now().ToString(TEXT("%Y%m%d_%H%M%S")));
-	const bool bSaved = FFileHelper::SaveStringToFile(Text, *Path);
-	UE_LOG(LogVA_SwarmBench, Display, TEXT("Scene %s: %d frames written to %s (%s)"), *SceneName, Rows.Num(), *Path, bSaved ? TEXT("saved") : TEXT("FAILED"));
+		FPaths::ProjectSavedDir() / TEXT("Swarm") / FString::Printf(TEXT("%s_%s.csv"), *Prefix, *FDateTime::Now().ToString(TEXT("%Y%m%d_%H%M%S")));
+	const bool bSaved = FFileHelper::SaveStringToFile(BuildCsv(Mode), *Path);
+	UE_LOG(LogVA_SwarmBench, Display, TEXT("%s: %d frames written to %s (%s)"), *Prefix, Rows.Num(), *Path, bSaved ? TEXT("saved") : TEXT("FAILED"));
+	return Path;
+}
+
+void UVA_SwarmBenchSubsystem::FinishScene()
+{
+	bFinished = true;
+	bCapturing = false;
+	SaveCsv(SceneName, TEXT("Scene"));
 
 	// The file is complete once SaveStringToFile returns, so the game can quit now
 	FPlatformMisc::RequestExit(false, TEXT("VA_SwarmBench scene finished"));
+}
+
+void UVA_SwarmBenchSubsystem::FinishRamp(const FString& Reason)
+{
+	bFinished = true;
+	bCapturing = false;
+	const FString CsvPath = SaveCsv(TEXT("Ramp"), TEXT("Ramp"));
+
+	TStringBuilder<4096> Json;
+	Json << TEXT("{\n  \"last_passing_cap\": ") << LastPassingCap;
+	Json << TEXT(",\n  \"stop_reason\": \"") << Reason.ReplaceCharWithEscapedChar() << TEXT("\"");
+	Json << TEXT(",\n  \"upload_budget_bytes_per_second\": ") << FString::Printf(TEXT("%.0f"), UploadBudgetBytes);
+	Json << TEXT(",\n  \"csv\": \"") << FPaths::GetCleanFilename(CsvPath) << TEXT("\"");
+	Json << TEXT(",\n  \"steps\": [");
+	for (int32 Index = 0; Index < RampSteps.Num(); ++Index)
+	{
+		const FRampStep& Step = RampSteps[Index];
+		Json << (Index == 0 ? TEXT("\n") : TEXT(",\n"));
+		Json << FString::Printf(TEXT("    {\"cap\": %d, \"passed\": %s, \"host_p95_ms\": %.3f, \"client_slow_share\": [%.4f, %.4f, %.4f], ")
+									TEXT("\"client_out_bytes_per_second\": [%.0f, %.0f, %.0f]}"),
+			Step.Cap, Step.Failure.IsEmpty() ? TEXT("true") : TEXT("false"), Step.HostP95Ms, Step.ClientSlowShare[0], Step.ClientSlowShare[1],
+			Step.ClientSlowShare[2], Step.ClientOutBytesPerSecond[0], Step.ClientOutBytesPerSecond[1], Step.ClientOutBytesPerSecond[2]);
+	}
+	Json << TEXT("\n  ]\n}\n");
+	const FString JsonPath = FPaths::ProjectSavedDir() / TEXT("Swarm") / TEXT("ramp_result.json");
+	const bool bSaved = FFileHelper::SaveStringToFile(Json.ToView(), *JsonPath);
+	UE_LOG(LogVA_SwarmBench, Display, TEXT("Ramp result: last passing cap %d, stopped because %s. %s (%s)"), LastPassingCap, *Reason, *JsonPath,
+		bSaved ? TEXT("saved") : TEXT("FAILED"));
+
+	FPlatformMisc::RequestExit(false, TEXT("VA_SwarmBench ramp finished"));
 }

@@ -14,11 +14,14 @@ public class VA_SwarmBench : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"EnhancedInput",
+			"GameplayAbilities",
+			"GameplayTags",
 			"NetCore",
 			"MassEntity",
 			"Niagara",
 			"VA_SwarmGame",
 			"VA_SwarmHorde",
+			"VA_Tracer",
 		});
 
 		// Frame timings and the RHI name for the bench CSV

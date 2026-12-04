@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "VA_SwarmHordeTypes.h"
+#include "VA_TraceTargetProvider.h"
 #include "VA_SwarmHordeSubsystem.generated.h"
 
 class AActor;
@@ -15,6 +16,7 @@ class UNiagaraComponent;
 struct FVA_SwarmHordeState;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FVA_SwarmOnFodderAttacks, TConstArrayView<FVA_SwarmAttackEvent>);
+DECLARE_MULTICAST_DELEGATE_FourParams(FVA_SwarmOnProviderQuery, const FVA_TraceTargetQuery&, double, bool, TConstArrayView<FVA_TraceHit>);
 
 // The horde of one world: the fodder simulation on the host, the client mirror, the rewind history, the target provider and the render feed.
 // Game registers players and elites and turns fodder attacks into Gameplay Effects. The horde has no GAS dependency.
@@ -69,6 +71,25 @@ public:
 
 	// Height of the arena floor under its center
 	float GetFloorZ() const;
+
+	// Measurement access for the VA_SwarmBench spikes
+
+	// Each target provider query with the time its targets were read at, true when that time is a rewind, and the hits the query added.
+	// Broadcast only while bound.
+	FVA_SwarmOnProviderQuery OnProviderQuery;
+
+	// Seconds the target provider has spent finding targets, without the time spent in OnProviderQuery listeners
+	double GetProviderSeconds() const;
+
+	// Every fodder in the spatial grid at its grid position: simulated on the host, drawn on clients. On the host, RewindTime reads the rewind
+	// history instead, as the target provider does for a remote attacker.
+	void GetFodderSamples(TArray<FVA_SwarmFodderSample>& Out, TOptional<double> RewindTime = {}) const;
+
+	// Host. The fodder's rewind history position at Time. False when the network id names no live fodder or no snapshot exists.
+	bool SampleFodderHistory(uint32 NetId, double Time, FVector2f& OutPosition) const;
+
+	// The render feed the render feed processor wrote this frame
+	FVA_SwarmRenderFeedView GetRenderFeed() const;
 
 	// For the horde's processors and replication
 	FVA_SwarmHordeState& GetState() const { return *State; }
