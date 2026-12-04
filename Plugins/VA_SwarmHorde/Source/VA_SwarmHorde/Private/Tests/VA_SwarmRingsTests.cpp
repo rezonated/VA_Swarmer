@@ -91,4 +91,25 @@ bool FVA_SwarmRingsReleaseOnHideTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// A fodder within the radius of an active player waits for that player. Inactive players, which sit at the origin here, do not count.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVA_SwarmRingsWaitPlayerTest, "VA_Swarm.Horde.Rings.WaitPlayer", VA_SwarmHordeTests::TestFlags)
+
+bool FVA_SwarmRingsWaitPlayerTest::RunTest(const FString& Parameters)
+{
+	FVA_SwarmRings Rings;
+	VA_SwarmRingsTests::InitDesignRings(Rings);
+	FVector2f Positions[VA_SwarmHorde::MaxPlayers];
+	for (FVector2f& Position : Positions)
+	{
+		Position = FVector2f::ZeroVector;
+	}
+	Positions[1] = FVector2f(2000.f, 0.f);
+	Rings.SetPlayerActive(1, true);
+
+	TestEqual(TEXT("an inactive player"), Rings.FindWaitPlayer(FVector2f(100.f, 0.f), Positions, 500.f), INDEX_NONE);
+	TestEqual(TEXT("an active player in range"), Rings.FindWaitPlayer(FVector2f(1600.f, 0.f), Positions, 500.f), 1);
+	TestEqual(TEXT("an active player out of range"), Rings.FindWaitPlayer(FVector2f(1400.f, 0.f), Positions, 500.f), INDEX_NONE);
+	return true;
+}
+
 #endif

@@ -46,6 +46,7 @@ void UVA_SwarmSteeringProcessor::Execute(FMassEntityManager& EntityManager, FMas
 	const float Speed = Settings.FodderSpeed;
 	const float FodderRadius = Settings.FodderRadius;
 	const float SeparationRadius = Settings.SeparationRadius;
+	const float WaitDistance = Settings.SlotCaptureDistance;
 	const float Blend = 1.f - FMath::Exp(-10.f * DeltaTime);
 
 	// Separation at full overlap pushes at 1.5 times the walking speed
@@ -73,6 +74,7 @@ void UVA_SwarmSteeringProcessor::Execute(FMassEntityManager& EntityManager, FMas
 				}
 
 				FVector2f Desired;
+				int32 WaitPlayer = INDEX_NONE;
 				if (Brain.Slot != VA_SwarmHorde::NoSlot && Brain.TargetPlayer != VA_SwarmHorde::NoPlayer)
 				{
 					const FVector2f To = S.PlayerPositions[Brain.TargetPlayer] + S.Rings.GetSlotOffset(Brain.Slot) - Move.Position;
@@ -83,7 +85,9 @@ void UVA_SwarmSteeringProcessor::Execute(FMassEntityManager& EntityManager, FMas
 				}
 				else
 				{
-					Desired = Flow.Sample(FVector(Move.Position.X, Move.Position.Y, S.FloorZ)) * Speed;
+					// Without a slot, a fodder stops at the slot capture distance and waits for one instead of pushing into the rings
+					WaitPlayer = S.Rings.FindWaitPlayer(Move.Position, S.PlayerPositions, WaitDistance);
+					Desired = WaitPlayer != INDEX_NONE ? FVector2f::ZeroVector : Flow.Sample(FVector(Move.Position.X, Move.Position.Y, S.FloorZ)) * Speed;
 				}
 
 				const FMassEntityHandle Self = Chunk.GetEntity(It);
@@ -108,6 +112,12 @@ void UVA_SwarmSteeringProcessor::Execute(FMassEntityManager& EntityManager, FMas
 					});
 
 				Move.Velocity = FMath::Lerp(Move.Velocity, Desired + Push * Speed * SeparationWeight, Blend).GetClampedToMaxSize(Speed * 1.2f);
+				if (WaitPlayer != INDEX_NONE)
+				{
+					// The crowd behind can push a waiting fodder sideways or outward, not inward
+					const FVector2f Out = (Move.Position - S.PlayerPositions[WaitPlayer]).GetSafeNormal();
+					Move.Velocity -= Out * FMath::Min(FVector2f::DotProduct(Move.Velocity, Out), 0.f);
+				}
 				FVector2f Next = Move.Position + Move.Velocity * DeltaTime;
 				Next.X = FMath::Clamp(Next.X, S.ArenaMin.X, S.ArenaMax.X);
 				Next.Y = FMath::Clamp(Next.Y, S.ArenaMin.Y, S.ArenaMax.Y);

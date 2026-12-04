@@ -101,3 +101,17 @@ void FVA_SwarmRings::ReturnToken(int32 Player)
 	FPlayer& State = Players[Player];
 	State.TokensInUse = FMath::Max(0, State.TokensInUse - 1);
 }
+
+int32 FVA_SwarmRings::FindWaitPlayer(const FVector2f& Position, TConstArrayView<FVector2f> PlayerPositions, float Radius) const
+{
+	const float RadiusSquared = FMath::Square(Radius);
+	const int32 NumPlayers = FMath::Min(PlayerPositions.Num(), VA_SwarmHorde::MaxPlayers);
+	for (int32 Player = 0; Player < NumPlayers; ++Player)
+	{
+		if (Players[Player].bActive && FVector2f::DistSquared(Position, PlayerPositions[Player]) < RadiusSquared)
+		{
+			return Player;
+		}
+	}
+	return INDEX_NONE;
+}

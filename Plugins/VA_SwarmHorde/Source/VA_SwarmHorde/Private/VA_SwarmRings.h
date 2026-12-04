@@ -25,6 +25,9 @@ public:
 	// The free slot nearest to FodderPosition around a player at PlayerPosition, or NoSlot. bInnerOnly limits the search to attack slots.
 	uint8 ClaimNearestSlot(int32 Player, const FVector2f& PlayerPosition, const FVector2f& FodderPosition, bool bInnerOnly);
 	void ReleaseSlot(int32 Player, uint8 Slot);
+
+	// The first active player within Radius of Position, or INDEX_NONE. A fodder without a slot stops there and waits for one.
+	int32 FindWaitPlayer(const FVector2f& Position, TConstArrayView<FVector2f> PlayerPositions, float Radius) const;
 	bool IsInnerSlot(uint8 Slot) const { return Slot < NumInnerSlots; }
 	FVector2f GetSlotOffset(uint8 Slot) const { return Offsets[Slot]; }
 	int32 NumSlots() const { return Offsets.Num(); }
