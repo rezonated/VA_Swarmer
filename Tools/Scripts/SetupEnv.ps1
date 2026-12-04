@@ -5,8 +5,8 @@
 # Go up 2 directories from this script
 $projectRoot = Split-Path -Parent -Path (Split-Path -Parent -Path (Split-Path -Parent -Path $MyInvocation.MyCommand.Definition))
 
-$uproject = Get-ChildItem -Path $projectPath -Filter "*.uproject"
-$uprojectPath = Join-Path $projectRoot $uproject
+$uproject = Get-ChildItem -Path $projectRoot -Filter "*.uproject"
+$uprojectPath = $uproject.FullName
 
 # Extract the game name from the left-hand side of the .uproject file
 $projectName = $uproject.Name.Split(".")[0]

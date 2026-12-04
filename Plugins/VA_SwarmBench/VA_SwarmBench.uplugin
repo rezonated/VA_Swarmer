@@ -1,0 +1,35 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1",
+	"FriendlyName": "VA Swarm Bench",
+	"Description": "Measurement harness: autopilot input, the scripted scene, the ramp test, CSV files with build metadata, and client frame time reports.",
+	"Category": "VA_Swarmer",
+	"CreatedBy": "Vanan Andreas",
+	"CanContainContent": false,
+	"Modules": [
+		{
+			"Name": "VA_SwarmBench",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "EnhancedInput",
+			"Enabled": true
+		},
+		{
+			"Name": "Niagara",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_SwarmGame",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_SwarmHorde",
+			"Enabled": true
+		}
+	]
+}

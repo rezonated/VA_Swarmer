@@ -1,0 +1,43 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1",
+	"FriendlyName": "VA Swarm Horde",
+	"Description": "Fodder simulation on the host, the client mirror, the replicated payload, the rewind history, the VA_Tracer target provider and the Niagara feed.",
+	"Category": "VA_Swarmer",
+	"CreatedBy": "Vanan Andreas",
+	"CanContainContent": false,
+	"Modules": [
+		{
+			"Name": "VA_SwarmHorde",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "MassGameplay",
+			"Enabled": true
+		},
+		{
+			"Name": "Niagara",
+			"Enabled": true
+		},
+		{
+			"Name": "Iris",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_FlowField",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_SwarmCore",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_Tracer",
+			"Enabled": true
+		}
+	]
+}

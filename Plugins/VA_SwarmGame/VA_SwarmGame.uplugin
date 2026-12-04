@@ -1,0 +1,55 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1",
+	"FriendlyName": "VA Swarm Game",
+	"Description": "Game mode, players, attribute sets, the horde ability proxy, damage handling, kill heals, damage number messages, dash, hitstop, elites, lobby and match flow.",
+	"Category": "VA_Swarmer",
+	"CreatedBy": "Vanan Andreas",
+	"CanContainContent": false,
+	"Modules": [
+		{
+			"Name": "VA_SwarmGame",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "GameplayAbilities",
+			"Enabled": true
+		},
+		{
+			"Name": "EnhancedInput",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_SwarmCore",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_SwarmHorde",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_FlowField",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_Tracer",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_ComboSequencer",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_ComboSequencerGAS",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_ComboSequencerTracer",
+			"Enabled": true
+		}
+	]
+}

@@ -1,0 +1,203 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"Category": "",
+	"Description": "",
+	"Modules": [
+		{
+			"Name": "VA_Swarmer",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"DisableEnginePluginsByDefault": true,
+	"Plugins": [
+		{
+			"Name": "EngineAssetDefinitions",
+			"Enabled": true
+		},
+		{
+			"Name": "ContentBrowserAssetDataSource",
+			"Enabled": true
+		},
+		{
+			"Name": "AnimationData",
+			"Enabled": true
+		},
+		{
+			"Name": "PluginBrowser",
+			"Enabled": true
+		},
+		{
+			"Name": "TraceUtilities",
+			"Enabled": true
+		},
+		{
+			"Name": "Niagara",
+			"Enabled": true
+		},
+		{
+			"Name": "EnhancedInput",
+			"Enabled": true
+		},
+		{
+			"Name": "AnimationLocomotionLibrary",
+			"Enabled": true
+		},
+		{
+			"Name": "AnimationModifierLibrary",
+			"Enabled": true
+		},
+		{
+			"Name": "FullBodyIK",
+			"Enabled": true
+		},
+		{
+			"Name": "ControlRigSpline",
+			"Enabled": true
+		},
+		{
+			"Name": "ACLPlugin",
+			"Enabled": true
+		},
+		{
+			"Name": "OnlineSubsystemUtils",
+			"Enabled": true
+		},
+		{
+			"Name": "OnlineSubsystemNull",
+			"Enabled": true
+		},
+		{
+			"Name": "Iris",
+			"Enabled": true
+		},
+		{
+			"Name": "MassGameplay",
+			"Enabled": true
+		},
+		{
+			"Name": "GameplayAbilities",
+			"Enabled": true
+		},
+		{
+			"Name": "AnimToTexture",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		},
+		{
+			"Name": "ModelingToolsEditorMode",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		},
+		{
+			"Name": "PythonScriptPlugin",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		},
+		{
+			"Name": "EditorScriptingUtilities",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		},
+		{
+			"Name": "VA_Tracer",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_ComboSequencer",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_ComboSequencerGAS",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_ComboSequencerTracer",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_TracerTests",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		},
+		{
+			"Name": "VA_ComboSequencerTests",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		},
+		{
+			"Name": "VA_ComboSequencerGASTests",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		},
+		{
+			"Name": "VA_ComboSequencerTracerTests",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		},
+		{
+			"Name": "VA_ComboSequencerMCP",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		},
+		{
+			"Name": "VA_ComboSequencerAI",
+			"Enabled": false
+		},
+		{
+			"Name": "VA_ComboSequencerAITests",
+			"Enabled": false
+		},
+		{
+			"Name": "VA_StressScene",
+			"Enabled": false
+		},
+		{
+			"Name": "VA_SwarmCore",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_FlowField",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_SwarmHorde",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_SwarmGame",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_SwarmOverhead",
+			"Enabled": true
+		},
+		{
+			"Name": "VA_SwarmBench",
+			"Enabled": true
+		}
+	],
+	"TargetPlatforms": [
+		"Windows",
+		"Wasm"
+	]
+}

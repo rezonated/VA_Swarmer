@@ -1,0 +1,23 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1",
+	"FriendlyName": "VA Swarm Core",
+	"Description": "Types shared by the VA_Swarmer plugins: Mass fragments read by more than one plugin, gameplay tags, quantization helpers, the damage number event and the bar source interface.",
+	"Category": "VA_Swarmer",
+	"CreatedBy": "Vanan Andreas",
+	"CanContainContent": false,
+	"Modules": [
+		{
+			"Name": "VA_SwarmCore",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "GameplayAbilities",
+			"Enabled": true
+		}
+	]
+}

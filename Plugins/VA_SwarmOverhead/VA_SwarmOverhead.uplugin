@@ -1,0 +1,23 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1",
+	"FriendlyName": "VA Swarm Overhead",
+	"Description": "Health bars and damage numbers drawn from Mass data in a scene view extension after the tonemap pass. The game builds and runs without it.",
+	"Category": "VA_Swarmer",
+	"CreatedBy": "Vanan Andreas",
+	"CanContainContent": true,
+	"Modules": [
+		{
+			"Name": "VA_SwarmOverhead",
+			"Type": "Runtime",
+			"LoadingPhase": "PostConfigInit"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "VA_SwarmCore",
+			"Enabled": true
+		}
+	]
+}
