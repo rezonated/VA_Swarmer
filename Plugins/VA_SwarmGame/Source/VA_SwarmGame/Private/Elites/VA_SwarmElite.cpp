@@ -19,6 +19,7 @@
 #include "VA_FlowFieldSubsystem.h"
 #include "VA_SwarmBarTypes.h"
 #include "VA_SwarmGameSettings.h"
+#include "VA_SwarmGameLog.h"
 #include "VA_SwarmGameState.h"
 #include "VA_SwarmGameTags.h"
 #include "VA_SwarmHordeSubsystem.h"
@@ -96,6 +97,7 @@ void AVA_SwarmElite::Activate(const FVector& FloorLocation)
 	bDying = false;
 	bActive = true;
 	ApplyActive();
+	UE_LOG(LogVA_SwarmGame, Display, TEXT("%s woke at %s"), *GetName(), *FloorLocation.ToCompactString());
 }
 
 void AVA_SwarmElite::Deactivate()
@@ -245,6 +247,7 @@ void AVA_SwarmElite::OnOutOfHealth(AActor* Victim, AActor* DamageInstigator)
 		return;
 	}
 	bDying = true;
+	UE_LOG(LogVA_SwarmGame, Display, TEXT("%s died"), *GetName());
 	const UVA_SwarmGameSettings& Settings = UVA_SwarmGameSettings::Get();
 	AbilitySystem->SetLooseGameplayTagCount(VA_SwarmTags::State_Dead, 1);
 	AbilitySystem->CancelAllAbilities();

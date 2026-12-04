@@ -443,7 +443,13 @@ void UVA_SwarmHordeSubsystem::SpawnFodder(int32 Count)
 		EntityManager.GetFragmentDataChecked<FVA_SwarmMoveFragment>(Entity).Position = Position;
 		EntityManager.GetFragmentDataChecked<FVA_SwarmHealthFragment>(Entity).Health = Settings.FodderHealth;
 		EntityManager.GetFragmentDataChecked<FTransformFragment>(Entity).GetMutableTransform().SetLocation(FVector(Position.X, Position.Y, S.FloorZ));
-		const uint32 NetId = EntityManager.GetFragmentDataChecked<FMassNetworkIDFragment>(Entity).NetID.GetValue();
+		FMassNetworkIDFragment& NetIdFragment = EntityManager.GetFragmentDataChecked<FMassNetworkIDFragment>(Entity);
+		if (!NetIdFragment.NetID.IsValid() && World->IsNetMode(NM_Standalone))
+		{
+			// Standalone runs no replication observer to hand out ids
+			NetIdFragment.NetID = UMassReplicationSubsystem::GetNextAvailableMassNetID();
+		}
+		const uint32 NetId = NetIdFragment.NetID.GetValue();
 		UE_CLOG(NetId == 0, LogVA_SwarmHorde, Error, TEXT("Horde: a spawned fodder has no network id"));
 		S.NetIdToEntity.Add(NetId, Entity);
 

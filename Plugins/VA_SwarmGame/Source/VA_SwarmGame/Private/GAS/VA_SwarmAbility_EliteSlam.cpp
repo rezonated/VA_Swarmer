@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "GameFramework/GameStateBase.h"
 #include "GAS/VA_SwarmEffects.h"
+#include "VA_SwarmGameLog.h"
 #include "VA_SwarmGameSettings.h"
 #include "VA_SwarmGameTags.h"
 #include "VA_SwarmHordeSubsystem.h"
@@ -65,6 +66,7 @@ void UVA_SwarmAbility_EliteSlam::Slam()
 	if (Source && GameState)
 	{
 		const UVA_SwarmGameSettings& Settings = UVA_SwarmGameSettings::Get();
+		int32 Hits = 0;
 		for (const APlayerState* State : GameState->PlayerArray)
 		{
 			const AVA_SwarmPlayerState* Player = Cast<AVA_SwarmPlayerState>(State);
@@ -72,8 +74,10 @@ void UVA_SwarmAbility_EliteSlam::Slam()
 			if (Pawn && !Player->IsDead() && FVector::DistSquared2D(Pawn->GetActorLocation(), SlamCenter) <= FMath::Square(Settings.SlamRadius))
 			{
 				VA_SwarmEffects::ApplyDamage(*Source, *Player->GetAbilitySystemComponent(), Settings.SlamDamage);
+				++Hits;
 			}
 		}
+		UE_LOG(LogVA_SwarmGame, Verbose, TEXT("%s slammed %d players"), *GetNameSafe(GetAvatarActorFromActorInfo()), Hits);
 	}
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
 }
