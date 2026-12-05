@@ -53,10 +53,25 @@ namespace VA_SwarmClip
 		return Clip <= Run || Clip >= FirstStrafe;
 	}
 
-	// The jog clip for a walk direction relative to the facing: Run within 22.5 degrees of forward, otherwise the nearest strafe clip
-	inline uint8 GetMoveClip(const FVector2f& Direction, float FacingYawDegrees)
+	// Run and the strafe clips
+	inline constexpr bool IsJog(uint8 Clip)
+	{
+		return Clip == Run || Clip >= FirstStrafe;
+	}
+
+	// The jog clip for a walk direction relative to the facing: Run within 22.5 degrees of forward, otherwise the nearest strafe clip. A current
+	// jog clip stays while the direction is within 37.5 degrees of its own, so a direction near a boundary does not flip between two clips.
+	inline uint8 GetMoveClip(const FVector2f& Direction, float FacingYawDegrees, uint8 CurrentClip = Idle)
 	{
 		const float Relative = FMath::RadiansToDegrees(FMath::Atan2(Direction.Y, Direction.X)) - FacingYawDegrees;
+		if (IsJog(CurrentClip))
+		{
+			const int32 CurrentIndex = CurrentClip == Run ? 0 : CurrentClip - FirstStrafe + 1;
+			if (FMath::Abs(FRotator::NormalizeAxis(Relative - CurrentIndex * 45.f)) <= 37.5f)
+			{
+				return CurrentClip;
+			}
+		}
 		const int32 Index = (FMath::RoundToInt(Relative / 45.f) % 8 + 8) % 8;
 		return Index == 0 ? Run : static_cast<uint8>(FirstStrafe + Index - 1);
 	}

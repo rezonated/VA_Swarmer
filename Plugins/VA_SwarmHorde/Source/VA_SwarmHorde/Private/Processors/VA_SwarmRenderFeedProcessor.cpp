@@ -23,15 +23,20 @@ namespace VA_SwarmRenderFeed
 
 	constexpr float FlinchSeconds = 0.3f;
 
-	// Faster than 50 cm/s plays a jog clip
+	// An idle fodder starts a jog clip above 50 cm/s and a jogging one stops below 25 cm/s, so crowd pushes near one threshold do not flip
+	// between idle and jog every few frames
 	constexpr float RunSpeedSquared = 2500.f;
+	constexpr float StopSpeedSquared = 625.f;
 
-	uint8 GetStateClip(EVA_SwarmFodderState State, const FVector2f& Velocity, float Yaw)
+	uint8 GetStateClip(EVA_SwarmFodderState State, const FVector2f& Velocity, float Yaw, uint8 CurrentClip)
 	{
 		switch (State)
 		{
 			case EVA_SwarmFodderState::Move:
-				return Velocity.SizeSquared() > RunSpeedSquared ? VA_SwarmClip::GetMoveClip(Velocity, Yaw) : VA_SwarmClip::Idle;
+			{
+				const float MinSpeedSquared = VA_SwarmClip::IsJog(CurrentClip) ? StopSpeedSquared : RunSpeedSquared;
+				return Velocity.SizeSquared() > MinSpeedSquared ? VA_SwarmClip::GetMoveClip(Velocity, Yaw, CurrentClip) : VA_SwarmClip::Idle;
+			}
 			case EVA_SwarmFodderState::Windup:
 				return VA_SwarmClip::Windup;
 			case EVA_SwarmFodderState::Attack:
@@ -39,11 +44,6 @@ namespace VA_SwarmRenderFeed
 			default:
 				return VA_SwarmClip::Idle;
 		}
-	}
-
-	bool IsJog(uint8 Clip)
-	{
-		return Clip == VA_SwarmClip::Run || Clip >= VA_SwarmClip::FirstStrafe;
 	}
 
 	// A flinch plays over idle and the jog clips. The clip start time resets when the clip changes, except between jog clips: they share one
@@ -56,7 +56,7 @@ namespace VA_SwarmRenderFeed
 		}
 		if (Clip != Anim.Clip)
 		{
-			if (!IsJog(Clip) || !IsJog(Anim.Clip))
+			if (!VA_SwarmClip::IsJog(Clip) || !VA_SwarmClip::IsJog(Anim.Clip))
 			{
 				Anim.ClipStartTime = Now;
 			}
@@ -126,7 +126,8 @@ void UVA_SwarmRenderFeedProcessor::Execute(FMassEntityManager& EntityManager, FM
 			{
 				const FTransform& Transform = Transforms[It].GetTransform();
 				const float Yaw = static_cast<float>(Transform.GetRotation().Rotator().Yaw);
-				VA_SwarmRenderFeed::Append(S, Transform, Yaw, Anims[It], VA_SwarmRenderFeed::GetStateClip(Brains[It].State, Moves[It].Velocity, Yaw), Now);
+				VA_SwarmRenderFeed::Append(
+					S, Transform, Yaw, Anims[It], VA_SwarmRenderFeed::GetStateClip(Brains[It].State, Moves[It].Velocity, Yaw, Anims[It].Clip), Now);
 			}
 		});
 
@@ -145,12 +146,13 @@ void UVA_SwarmRenderFeedProcessor::Execute(FMassEntityManager& EntityManager, FM
 				{
 					continue;
 				}
-				// Velocity from the last two samples. The host facing comes with the samples, so the drawn yaw picks the strafe clip.
+				// Velocity from the oldest to the newest sample, which halves the position noise of two consecutive samples. The host facing comes with the
+				// samples, so the drawn yaw picks the strafe clip.
 				FVector2f Velocity = FVector2f::ZeroVector;
 				if (Samples.NumSamples >= 2)
 				{
 					const FVA_SwarmNetSample& Newest = Samples.Samples[Samples.NumSamples - 1];
-					const FVA_SwarmNetSample& Before = Samples.Samples[Samples.NumSamples - 2];
+					const FVA_SwarmNetSample& Before = Samples.Samples[0];
 					const float Span = Newest.Time - Before.Time;
 					if (Span > UE_KINDA_SMALL_NUMBER)
 					{
@@ -159,7 +161,8 @@ void UVA_SwarmRenderFeedProcessor::Execute(FMassEntityManager& EntityManager, FM
 				}
 				const FTransform& Transform = Transforms[It].GetTransform();
 				const float Yaw = static_cast<float>(Transform.GetRotation().Rotator().Yaw);
-				VA_SwarmRenderFeed::Append(S, Transform, Yaw, Anims[It], VA_SwarmRenderFeed::GetStateClip(Samples.Newest().State, Velocity, Yaw), Now);
+				VA_SwarmRenderFeed::Append(
+					S, Transform, Yaw, Anims[It], VA_SwarmRenderFeed::GetStateClip(Samples.Newest().State, Velocity, Yaw, Anims[It].Clip), Now);
 			}
 		});
 
