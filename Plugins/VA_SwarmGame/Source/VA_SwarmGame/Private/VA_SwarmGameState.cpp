@@ -18,11 +18,11 @@ void AVA_SwarmGameState::RefreshLiving()
 		const AVA_SwarmPlayerState* SwarmState = Cast<AVA_SwarmPlayerState>(PlayerState);
 		Living += SwarmState && !SwarmState->IsDead() ? 1 : 0;
 	}
-	LivingPlayers = Living;
+	NetState.LivingPlayers = static_cast<uint8>(Living);
 
-	if (Phase == EVA_SwarmMatchPhase::Playing && Living == 0 && !PlayerArray.IsEmpty())
+	if (NetState.Phase == EVA_SwarmMatchPhase::Playing && Living == 0 && !PlayerArray.IsEmpty())
 	{
-		Phase = EVA_SwarmMatchPhase::GameOver;
+		NetState.Phase = EVA_SwarmMatchPhase::GameOver;
 		UE_LOG(LogVA_SwarmGame, Display, TEXT("Game over"));
 		if (UVA_SwarmHordeSubsystem* Horde = GetWorld()->GetSubsystem<UVA_SwarmHordeSubsystem>())
 		{
@@ -35,11 +35,13 @@ void AVA_SwarmGameState::RefreshLiving()
 void AVA_SwarmGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(AVA_SwarmGameState, Phase);
-	DOREPLIFETIME(AVA_SwarmGameState, LivingPlayers);
+	DOREPLIFETIME(AVA_SwarmGameState, NetState);
 }
 
-void AVA_SwarmGameState::OnRep_Phase()
+void AVA_SwarmGameState::OnRep_NetState(const FVA_SwarmMatchNetState& Previous)
 {
-	OnPhaseChanged.Broadcast();
+	if (NetState.Phase != Previous.Phase)
+	{
+		OnPhaseChanged.Broadcast();
+	}
 }

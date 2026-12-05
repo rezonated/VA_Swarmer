@@ -13,6 +13,19 @@ enum class EVA_SwarmMatchPhase : uint8
 	GameOver
 };
 
+// The replicated match state. Iris sends it with FVA_SwarmMatchNetStateNetSerializer (Net/VA_SwarmNetSerializers.h).
+USTRUCT()
+struct FVA_SwarmMatchNetState
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	EVA_SwarmMatchPhase Phase = EVA_SwarmMatchPhase::Playing;
+
+	UPROPERTY()
+	uint8 LivingPlayers = 0;
+};
+
 // The match phase and the number of living players
 UCLASS()
 class VA_SWARMGAME_API AVA_SwarmGameState : public AGameStateBase
@@ -20,8 +33,8 @@ class VA_SWARMGAME_API AVA_SwarmGameState : public AGameStateBase
 	GENERATED_BODY()
 
 public:
-	EVA_SwarmMatchPhase GetPhase() const { return Phase; }
-	int32 GetLivingPlayers() const { return LivingPlayers; }
+	EVA_SwarmMatchPhase GetPhase() const { return NetState.Phase; }
+	int32 GetLivingPlayers() const { return NetState.LivingPlayers; }
 
 	// Host. Counts the living players. The match ends when it has players and none is alive.
 	void RefreshLiving();
@@ -33,11 +46,8 @@ public:
 
 protected:
 	UFUNCTION()
-	void OnRep_Phase();
+	void OnRep_NetState(const FVA_SwarmMatchNetState& Previous);
 
-	UPROPERTY(ReplicatedUsing = OnRep_Phase)
-	EVA_SwarmMatchPhase Phase = EVA_SwarmMatchPhase::Playing;
-
-	UPROPERTY(Replicated)
-	int32 LivingPlayers = 0;
+	UPROPERTY(ReplicatedUsing = OnRep_NetState)
+	FVA_SwarmMatchNetState NetState;
 };

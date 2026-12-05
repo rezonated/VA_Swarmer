@@ -45,18 +45,18 @@ void AVA_SwarmPlayerState::ResetHealth()
 
 void AVA_SwarmPlayerState::SetDead(bool bInDead, float InRespawnTime)
 {
-	bDead = bInDead;
-	RespawnTime = InRespawnTime;
+	NetState.bDead = bInDead;
+	NetState.RespawnTime = InRespawnTime;
 	AbilitySystem->SetLooseGameplayTagCount(VA_SwarmTags::State_Dead, bInDead ? 1 : 0, EGameplayTagReplicationState::TagOnly);
 }
 
 void AVA_SwarmPlayerState::SetTabHidden(bool bIsHidden)
 {
-	if (bTabHidden == bIsHidden)
+	if (NetState.bTabHidden == bIsHidden)
 	{
 		return;
 	}
-	bTabHidden = bIsHidden;
+	NetState.bTabHidden = bIsHidden;
 	if (bIsHidden)
 	{
 		AbilitySystem->AddLooseGameplayTag(VA_SwarmTags::State_Protected, 1, EGameplayTagReplicationState::TagOnly);
@@ -79,7 +79,5 @@ void AVA_SwarmPlayerState::OnOutOfHealth(AActor* Victim, AActor* DamageInstigato
 void AVA_SwarmPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(AVA_SwarmPlayerState, bDead);
-	DOREPLIFETIME(AVA_SwarmPlayerState, bTabHidden);
-	DOREPLIFETIME(AVA_SwarmPlayerState, RespawnTime);
+	DOREPLIFETIME(AVA_SwarmPlayerState, NetState);
 }

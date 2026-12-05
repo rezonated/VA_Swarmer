@@ -9,6 +9,23 @@
 
 class UVA_SwarmHealthSet;
 
+// The replicated part of a player's state. Iris sends it with FVA_SwarmPlayerNetStateNetSerializer (Net/VA_SwarmNetSerializers.h).
+USTRUCT()
+struct FVA_SwarmPlayerNetState
+{
+	GENERATED_BODY()
+
+	// Server world time of the respawn, sent only while dead
+	UPROPERTY()
+	float RespawnTime = 0.f;
+
+	UPROPERTY()
+	bool bDead = false;
+
+	UPROPERTY()
+	bool bTabHidden = false;
+};
+
 // Holds the player's ability system and health, so both survive respawns, and the dead flag and respawn time
 UCLASS()
 class VA_SWARMGAME_API AVA_SwarmPlayerState
@@ -23,14 +40,14 @@ public:
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override { return AbilitySystem; }
 	UVA_SwarmHealthSet* GetHealthSet() const { return HealthSet; }
 
-	bool IsDead() const { return bDead; }
-	bool IsTabHidden() const { return bTabHidden; }
+	bool IsDead() const { return NetState.bDead; }
+	bool IsTabHidden() const { return NetState.bTabHidden; }
 
 	// Host only: true during spawn protection
 	bool IsSpawnProtected() const { return bSpawnProtected; }
 
 	// Server world time of the respawn
-	float GetRespawnTime() const { return RespawnTime; }
+	float GetRespawnTime() const { return NetState.RespawnTime; }
 
 	// Host
 	void SetDead(bool bInDead, float InRespawnTime);
@@ -50,13 +67,7 @@ protected:
 	TObjectPtr<UVA_SwarmHealthSet> HealthSet;
 
 	UPROPERTY(Replicated)
-	bool bDead = false;
-
-	UPROPERTY(Replicated)
-	bool bTabHidden = false;
-
-	UPROPERTY(Replicated)
-	float RespawnTime = 0.f;
+	FVA_SwarmPlayerNetState NetState;
 
 private:
 	void OnOutOfHealth(AActor* Victim, AActor* DamageInstigator);
