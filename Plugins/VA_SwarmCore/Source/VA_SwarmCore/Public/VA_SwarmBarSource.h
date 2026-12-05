@@ -21,4 +21,7 @@ public:
 
 	// Two whole numbers shown above the bar as "Current / Max", such as health left and the maximum. Returns false to show none.
 	virtual bool GetBarNumbers(uint32& OutCurrent, uint32& OutMax) const { return false; }
+
+	// World time of the last hit, for a bar that shows only for VA.Overhead.BarSeconds after a hit. Returns false for a bar that always shows.
+	virtual bool GetBarHitTime(float& OutTime) const { return false; }
 };

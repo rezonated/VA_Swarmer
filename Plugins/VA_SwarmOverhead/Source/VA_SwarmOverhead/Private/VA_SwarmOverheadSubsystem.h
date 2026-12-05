@@ -35,7 +35,7 @@ public:
 	TArray<float>& GetFodderHitTimes() { return FodderHitTimes; }
 	void AddGatherTime(double Seconds) { GatherSeconds += Seconds; }
 
-	// Seconds a fodder bar shows after a hit (VA.Overhead.BarSeconds)
+	// Seconds a fodder or elite bar shows after a hit (VA.Overhead.BarSeconds)
 	static float GetBarSeconds();
 
 	// For the benchmark: CPU time of the last gather and tick, and the bars drawn

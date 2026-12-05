@@ -65,7 +65,8 @@ void UVA_SwarmOverheadGatherProcessor::Execute(FMassEntityManager& EntityManager
 			{
 				FVA_SwarmBarFragment& Bar = BarFragments[It];
 				const float SinceHit = Now - Bar.LastHitTime;
-				if (SinceHit > BarSeconds)
+				// A dead fodder's bar hides at once
+				if (SinceHit > BarSeconds || Bar.Health == 0)
 				{
 					Chunk.Defer().RemoveTag<FVA_SwarmBarVisibleTag>(Chunk.GetEntity(It));
 					continue;

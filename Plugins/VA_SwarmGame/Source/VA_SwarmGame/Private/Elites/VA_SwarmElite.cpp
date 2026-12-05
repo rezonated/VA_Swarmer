@@ -139,6 +139,7 @@ void AVA_SwarmElite::OnHealthChanged(const FOnAttributeChangeData& Change)
 
 void AVA_SwarmElite::Flash()
 {
+	BarHitTime = static_cast<float>(GetWorld()->GetTimeSeconds());
 	const UVA_SwarmGameSettings& Settings = UVA_SwarmGameSettings::Get();
 	GetMesh()->SetOverlayMaterial(Settings.HitFlashMaterial.LoadSynchronous());
 	GetWorldTimerManager().SetTimer(FlashTimer, FTimerDelegate::CreateUObject(this, &AVA_SwarmElite::EndFlash), Settings.HitFlashSeconds, false);
@@ -156,6 +157,7 @@ void AVA_SwarmElite::ApplyActive()
 	if (bActive)
 	{
 		bDying = false;
+		BarHitTime = -1.0e9f;
 		BodyMesh->SetSimulatePhysics(false);
 		BodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		BodyMesh->AttachToComponent(Capsule, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
@@ -276,6 +278,13 @@ uint8 AVA_SwarmElite::GetBarHealth() const
 uint8 AVA_SwarmElite::GetBarStyle() const
 {
 	return VA_SwarmBarStyles::Elite;
+}
+
+bool AVA_SwarmElite::GetBarHitTime(float& OutTime) const
+{
+	// A dying elite's bar hides before the death cue unregisters it
+	OutTime = bDying ? -1.0e9f : BarHitTime;
+	return true;
 }
 
 void AVA_SwarmElite::OnOutOfHealth(AActor* Victim, AActor* DamageInstigator)

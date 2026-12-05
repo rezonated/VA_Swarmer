@@ -40,6 +40,7 @@ public:
 	virtual FVector GetBarAnchor() const override;
 	virtual uint8 GetBarHealth() const override;
 	virtual uint8 GetBarStyle() const override;
+	virtual bool GetBarHitTime(float& OutTime) const override;
 
 	// Host. Wakes the elite at Location, on the floor, with full health.
 	void Activate(const FVector& FloorLocation);
@@ -87,6 +88,9 @@ private:
 	FTimerHandle ReturnTimer;
 	FTimerHandle FlashTimer;
 	double LocalFlashTime = -1.0e9;
+
+	// World time of the last health loss or local hit. The bar shows for a while after it.
+	float BarHitTime = -1.0e9f;
 	float NextSlamTime = 0.f;
 	bool bDying = false;
 	bool bRegistered = false;

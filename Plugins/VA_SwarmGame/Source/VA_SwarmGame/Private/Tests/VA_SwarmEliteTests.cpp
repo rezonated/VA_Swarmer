@@ -17,7 +17,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 // An elite that loses health shows the hit flash overlay for HitFlashSeconds. Activation and healing do not flash. After a local hit
-// flash, the same hit's health change arriving from the host does not flash again.
+// flash, the same hit's health change arriving from the host does not flash again. The bar shows from the first health loss.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVA_SwarmEliteHitFlashTest, "VA_Swarm.Game.Elite.HitFlash", VA_SwarmGameTests::TestFlags)
 
 bool FVA_SwarmEliteHitFlashTest::RunTest(const FString& Parameters)
@@ -41,9 +41,14 @@ bool FVA_SwarmEliteHitFlashTest::RunTest(const FString& Parameters)
 	const USkeletalMeshComponent* Mesh = Elite->GetMesh();
 	UAbilitySystemComponent* AbilitySystem = Elite->GetAbilitySystemComponent();
 	TestNull(TEXT("no flash after activation"), Mesh->GetOverlayMaterial());
+	float BarHitTime = 0.f;
+	TestTrue(TEXT("the elite bar shows after hits only"), Elite->GetBarHitTime(BarHitTime));
+	TestTrue(TEXT("no bar after activation"), World->GetTimeSeconds() - BarHitTime > 1000.f);
 
 	AbilitySystem->SetNumericAttributeBase(UVA_SwarmHealthSet::GetHealthAttribute(), Settings.EliteHealth - 100.f);
 	TestEqual(TEXT("flash after a health loss"), Mesh->GetOverlayMaterial(), Flash);
+	Elite->GetBarHitTime(BarHitTime);
+	TestEqual(TEXT("bar from the health loss"), BarHitTime, static_cast<float>(World->GetTimeSeconds()));
 
 	constexpr float DeltaTime = 1.f / 60.f;
 	for (float Elapsed = 0.f; Elapsed < Settings.HitFlashSeconds + 0.05f; Elapsed += DeltaTime)

@@ -20,7 +20,7 @@ namespace VA_SwarmOverheadSubsystem
 		TEXT("VA.Overhead.MaxBars"), MaxBars, TEXT("Most bars drawn in a frame. Past it, the fodder bars with the oldest hits are dropped first."));
 
 	static float BarSeconds = 3.f;
-	static FAutoConsoleVariableRef CVarBarSeconds(TEXT("VA.Overhead.BarSeconds"), BarSeconds, TEXT("Seconds a fodder bar shows after a hit."));
+	static FAutoConsoleVariableRef CVarBarSeconds(TEXT("VA.Overhead.BarSeconds"), BarSeconds, TEXT("Seconds a fodder or elite bar shows after a hit."));
 
 	// Share of a number's lifetime spent fading out
 	constexpr float NumberFadeShare = 0.3f;
@@ -179,11 +179,18 @@ void UVA_SwarmOverheadSubsystem::GatherBars(TArray<FVA_OverheadBarInstance>& Out
 	const int32 MaxBars = FMath::Max(VA_SwarmOverheadSubsystem::MaxBars, 0);
 	if (Presentation)
 	{
+		const UWorld* World = GetWorld();
+		const float Now = World ? static_cast<float>(World->GetTimeSeconds()) : 0.f;
 		for (const IVA_SwarmBarSource* Source : Presentation->GetBarSources())
 		{
 			if (OutBars.Num() >= MaxBars)
 			{
 				break;
+			}
+			float HitTime = 0.f;
+			if (Source->GetBarHitTime(HitTime) && Now - HitTime > VA_SwarmOverheadSubsystem::BarSeconds)
+			{
+				continue;
 			}
 			FVA_OverheadBarInstance& Bar = OutBars.AddDefaulted_GetRef();
 			Bar.Anchor = FVector3f(Source->GetBarAnchor());
