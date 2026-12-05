@@ -12,6 +12,7 @@
 #include "GAS/VA_SwarmAbility_Dash.h"
 #include "InputMappingContext.h"
 #include "VA_SwarmDamageNumberPacking.h"
+#include "VA_SwarmCharacter.h"
 #include "VA_SwarmGameMode.h"
 #include "VA_SwarmGameSettings.h"
 #include "VA_SwarmGameState.h"
@@ -102,6 +103,10 @@ void AVA_SwarmPlayerController::SetupInputComponent()
 		if (const UInputAction* Action = Settings.DashAction.LoadSynchronous())
 		{
 			Input->BindAction(Action, ETriggerEvent::Started, this, &AVA_SwarmPlayerController::Dash);
+		}
+		if (const UInputAction* Action = Settings.ZoomAction.LoadSynchronous())
+		{
+			Input->BindAction(Action, ETriggerEvent::Triggered, this, &AVA_SwarmPlayerController::Zoom);
 		}
 	}
 	InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AVA_SwarmPlayerController::RestartMatch);
@@ -210,6 +215,15 @@ void AVA_SwarmPlayerController::Dash()
 	if (UAbilitySystemComponent* AbilitySystem = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(PlayerState))
 	{
 		AbilitySystem->TryActivateAbilityByClass(UVA_SwarmAbility_Dash::StaticClass());
+	}
+}
+
+void AVA_SwarmPlayerController::Zoom(const FInputActionValue& Value)
+{
+	// Wheel up is positive and moves the camera in
+	if (AVA_SwarmCharacter* SwarmCharacter = Cast<AVA_SwarmCharacter>(GetPawn()))
+	{
+		SwarmCharacter->AddCameraZoom(-Value.Get<float>());
 	}
 }
 

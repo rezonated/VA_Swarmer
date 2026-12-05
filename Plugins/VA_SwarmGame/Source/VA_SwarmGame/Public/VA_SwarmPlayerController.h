@@ -47,6 +47,7 @@ private:
 	void Move(const FInputActionValue& Value);
 	void Aim(const FInputActionValue& Value);
 	void Dash();
+	void Zoom(const FInputActionValue& Value);
 	void Quit();
 	void UpdateAim();
 	void UpdateSpectating();

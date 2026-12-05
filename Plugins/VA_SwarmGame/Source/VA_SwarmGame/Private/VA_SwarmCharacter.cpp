@@ -42,6 +42,19 @@ namespace VA_SwarmCharacterPrivate
 	constexpr float DashTrailSeconds = 0.25f;
 	const FLinearColor DashTrailColor(0.6f, 0.8f, 1.f, 0.6f);
 
+	// The camera eases toward the zoom target at this rate
+	constexpr float CameraZoomSpeed = 10.f;
+
+	// Tilt shift: the depth of field keeps a band around the character sharp. The distances are fractions of the camera distance, so
+	// the look holds at every zoom. The focus sits a little in front of the character so its head and the bodies beside it stay sharp.
+	// Blur sizes are percent of the view width.
+	constexpr float TiltShiftFocus = 0.95f;
+	constexpr float TiltShiftFocalRegion = 0.2f;
+	constexpr float TiltShiftNearTransition = 0.25f;
+	constexpr float TiltShiftFarTransition = 0.4f;
+	constexpr float TiltShiftNearBlur = 3.f;
+	constexpr float TiltShiftFarBlur = 4.f;
+
 	// NS_Trail user parameters
 	const FName TrailWidthName(TEXT("TrailWidth"));
 	const FName TrailLifetimeName(TEXT("TrailLifetime"));
@@ -100,6 +113,23 @@ AVA_SwarmCharacter::AVA_SwarmCharacter(const FObjectInitializer& ObjectInitializ
 	Camera->SetFieldOfView(50.f);
 	Camera->bOverrideAspectRatioAxisConstraint = true;
 	Camera->AspectRatioAxisConstraint = EAspectRatioAxisConstraint::AspectRatio_MaintainYFOV;
+	{
+		// The mobile renderer draws this as a Gaussian depth of field. UpdateCamera sets the distances.
+		using namespace VA_SwarmCharacterPrivate;
+		FPostProcessSettings& PostProcess = Camera->PostProcessSettings;
+		PostProcess.bOverride_DepthOfFieldScale = true;
+		PostProcess.DepthOfFieldScale = 1.f;
+		PostProcess.bOverride_MobileHQGaussian = true;
+		PostProcess.bMobileHQGaussian = true;
+		PostProcess.bOverride_DepthOfFieldNearBlurSize = true;
+		PostProcess.DepthOfFieldNearBlurSize = TiltShiftNearBlur;
+		PostProcess.bOverride_DepthOfFieldFarBlurSize = true;
+		PostProcess.DepthOfFieldFarBlurSize = TiltShiftFarBlur;
+		PostProcess.bOverride_DepthOfFieldFocalDistance = true;
+		PostProcess.bOverride_DepthOfFieldFocalRegion = true;
+		PostProcess.bOverride_DepthOfFieldNearTransitionRegion = true;
+		PostProcess.bOverride_DepthOfFieldFarTransitionRegion = true;
+	}
 
 	Combo = CreateDefaultSubobject<UVA_ComboComponent>(TEXT("Combo"));
 	Tracer = CreateDefaultSubobject<UVA_TracerComponent>(TEXT("Tracer"));
@@ -161,6 +191,9 @@ void AVA_SwarmCharacter::BeginPlay()
 	TraceHitHandle = UVA_TracerComponent::OnAnyHit.AddUObject(this, &AVA_SwarmCharacter::OnAnyTraceHit);
 	SetBarRegistered(true);
 
+	CameraZoomTarget = CameraBoom->TargetArmLength;
+	UpdateCamera(0.f);
+
 	for (const TSoftObjectPtr<UAnimMontage>& Montage : UVA_SwarmGameSettings::Get().DashMontages)
 	{
 		DashMontages.Add(Montage.LoadSynchronous());
@@ -180,10 +213,34 @@ UAnimMontage* AVA_SwarmCharacter::GetDashMontage(int32 Index) const
 	return DashMontages.IsValidIndex(Index) ? DashMontages[Index].Get() : nullptr;
 }
 
+void AVA_SwarmCharacter::AddCameraZoom(float Steps)
+{
+	const UVA_SwarmGameSettings& Settings = UVA_SwarmGameSettings::Get();
+	CameraZoomTarget = FMath::Clamp(CameraZoomTarget + Steps * Settings.CameraZoomStep, Settings.CameraZoomMin, Settings.CameraZoomMax);
+}
+
 void AVA_SwarmCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateTrails();
+	if (IsLocallyControlled())
+	{
+		UpdateCamera(DeltaSeconds);
+	}
+}
+
+void AVA_SwarmCharacter::UpdateCamera(float DeltaSeconds)
+{
+	using namespace VA_SwarmCharacterPrivate;
+	const float Distance =
+		DeltaSeconds > 0.f ? FMath::FInterpTo(CameraBoom->TargetArmLength, CameraZoomTarget, DeltaSeconds, CameraZoomSpeed) : CameraZoomTarget;
+	CameraBoom->TargetArmLength = Distance;
+	// The boom pivots on the character, so the character sits at the arm length in front of the camera
+	FPostProcessSettings& PostProcess = Camera->PostProcessSettings;
+	PostProcess.DepthOfFieldFocalDistance = Distance * TiltShiftFocus;
+	PostProcess.DepthOfFieldFocalRegion = Distance * TiltShiftFocalRegion;
+	PostProcess.DepthOfFieldNearTransitionRegion = Distance * TiltShiftNearTransition;
+	PostProcess.DepthOfFieldFarTransitionRegion = Distance * TiltShiftFarTransition;
 }
 
 void AVA_SwarmCharacter::UpdateTrails()

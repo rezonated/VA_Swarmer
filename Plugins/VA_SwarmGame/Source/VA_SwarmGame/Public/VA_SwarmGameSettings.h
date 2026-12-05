@@ -60,6 +60,16 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Dash")
 	TArray<TSoftObjectPtr<UAnimMontage>> DashMontages;
 
+	// Camera arm length range for the mouse wheel zoom, and the change per wheel notch
+	UPROPERTY(Config, EditAnywhere, Category = "Camera")
+	float CameraZoomMin = 800.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Camera")
+	float CameraZoomMax = 2400.f;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Camera")
+	float CameraZoomStep = 150.f;
+
 	// Percent of the killer's max health
 	UPROPERTY(Config, EditAnywhere, Category = "Heals")
 	float FodderKillHealPercent = 0.5f;
@@ -171,4 +181,8 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Content")
 	TSoftObjectPtr<UInputAction> DashAction;
+
+	// Mouse wheel camera zoom, one step per wheel notch
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftObjectPtr<UInputAction> ZoomAction;
 };

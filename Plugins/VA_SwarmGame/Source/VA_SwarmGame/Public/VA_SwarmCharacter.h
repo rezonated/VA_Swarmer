@@ -48,6 +48,9 @@ public:
 	// Dash montage for a direction index from UVA_SwarmAbility_Dash::DirectionIndex, or null when DashMontages has none for it
 	UAnimMontage* GetDashMontage(int32 Index) const;
 
+	// Local player. Moves the camera this many CameraZoomStep steps out, or in for a negative count, within the zoom range.
+	void AddCameraZoom(float Steps);
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -89,12 +92,14 @@ private:
 	void OnAnyTraceHit(UVA_TracerComponent& HitTracer, const FVA_TraceHit& Hit);
 	void SetBarRegistered(bool bRegistered);
 	void UpdateTrails();
+	void UpdateCamera(float DeltaSeconds);
 
 	// DashMontages from the settings, loaded at BeginPlay so a dash does not load them on any machine
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UAnimMontage>> DashMontages;
 
 	FDelegateHandle TraceHitHandle;
+	float CameraZoomTarget = 0.f;
 	bool bBarRegistered = false;
 	bool bSwordTrailOn = false;
 	bool bDashTrailOn = false;
