@@ -23,15 +23,15 @@ namespace VA_SwarmRenderFeed
 
 	constexpr float FlinchSeconds = 0.3f;
 
-	// Faster than 50 cm/s plays the run clip
+	// Faster than 50 cm/s plays a jog clip
 	constexpr float RunSpeedSquared = 2500.f;
 
-	uint8 GetStateClip(EVA_SwarmFodderState State, bool bRunning)
+	uint8 GetStateClip(EVA_SwarmFodderState State, const FVector2f& Velocity, float Yaw)
 	{
 		switch (State)
 		{
 			case EVA_SwarmFodderState::Move:
-				return bRunning ? VA_SwarmClip::Run : VA_SwarmClip::Idle;
+				return Velocity.SizeSquared() > RunSpeedSquared ? VA_SwarmClip::GetMoveClip(Velocity, Yaw) : VA_SwarmClip::Idle;
 			case EVA_SwarmFodderState::Windup:
 				return VA_SwarmClip::Windup;
 			case EVA_SwarmFodderState::Attack:
@@ -41,20 +41,29 @@ namespace VA_SwarmRenderFeed
 		}
 	}
 
-	// A flinch plays over idle and run. The clip start time resets when the clip changes.
-	void Append(FVA_SwarmHordeState& S, const FTransform& Transform, FVA_SwarmClientAnimFragment& Anim, uint8 Clip, float Now)
+	bool IsJog(uint8 Clip)
 	{
-		if (Clip <= VA_SwarmClip::Run && Now - Anim.FlinchTime < FlinchSeconds)
+		return Clip == VA_SwarmClip::Run || Clip >= VA_SwarmClip::FirstStrafe;
+	}
+
+	// A flinch plays over idle and the jog clips. The clip start time resets when the clip changes, except between jog clips: they share one
+	// step cycle, so a change of direction keeps the step phase.
+	void Append(FVA_SwarmHordeState& S, const FTransform& Transform, float Yaw, FVA_SwarmClientAnimFragment& Anim, uint8 Clip, float Now)
+	{
+		if (VA_SwarmClip::IsLocomotion(Clip) && Now - Anim.FlinchTime < FlinchSeconds)
 		{
 			Clip = VA_SwarmClip::Flinch;
 		}
 		if (Clip != Anim.Clip)
 		{
+			if (!IsJog(Clip) || !IsJog(Anim.Clip))
+			{
+				Anim.ClipStartTime = Now;
+			}
 			Anim.Clip = Clip;
-			Anim.ClipStartTime = Now;
 		}
 		S.FeedPositions.Add(FVector3f(Transform.GetLocation()));
-		S.FeedYaws.Add(static_cast<float>(Transform.GetRotation().Rotator().Yaw));
+		S.FeedYaws.Add(Yaw);
 		S.FeedClips.Add(Clip);
 		S.FeedClipStarts.Add(Anim.ClipStartTime);
 	}
@@ -115,8 +124,9 @@ void UVA_SwarmRenderFeedProcessor::Execute(FMassEntityManager& EntityManager, FM
 			const TArrayView<FVA_SwarmClientAnimFragment> Anims = Chunk.GetMutableFragmentView<FVA_SwarmClientAnimFragment>();
 			for (FMassExecutionContext::FEntityIterator It = Chunk.CreateEntityIterator(); It; ++It)
 			{
-				const bool bRunning = Moves[It].Velocity.SizeSquared() > VA_SwarmRenderFeed::RunSpeedSquared;
-				VA_SwarmRenderFeed::Append(S, Transforms[It].GetTransform(), Anims[It], VA_SwarmRenderFeed::GetStateClip(Brains[It].State, bRunning), Now);
+				const FTransform& Transform = Transforms[It].GetTransform();
+				const float Yaw = static_cast<float>(Transform.GetRotation().Rotator().Yaw);
+				VA_SwarmRenderFeed::Append(S, Transform, Yaw, Anims[It], VA_SwarmRenderFeed::GetStateClip(Brains[It].State, Moves[It].Velocity, Yaw), Now);
 			}
 		});
 
@@ -135,17 +145,21 @@ void UVA_SwarmRenderFeedProcessor::Execute(FMassEntityManager& EntityManager, FM
 				{
 					continue;
 				}
-				bool bRunning = false;
+				// Velocity from the last two samples. The host facing comes with the samples, so the drawn yaw picks the strafe clip.
+				FVector2f Velocity = FVector2f::ZeroVector;
 				if (Samples.NumSamples >= 2)
 				{
 					const FVA_SwarmNetSample& Newest = Samples.Samples[Samples.NumSamples - 1];
 					const FVA_SwarmNetSample& Before = Samples.Samples[Samples.NumSamples - 2];
 					const float Span = Newest.Time - Before.Time;
-					bRunning = Span > UE_KINDA_SMALL_NUMBER
-							&& FVector2f::DistSquared(Newest.Position, Before.Position) > VA_SwarmRenderFeed::RunSpeedSquared * Span * Span;
+					if (Span > UE_KINDA_SMALL_NUMBER)
+					{
+						Velocity = (Newest.Position - Before.Position) / Span;
+					}
 				}
-				VA_SwarmRenderFeed::Append(
-					S, Transforms[It].GetTransform(), Anims[It], VA_SwarmRenderFeed::GetStateClip(Samples.Newest().State, bRunning), Now);
+				const FTransform& Transform = Transforms[It].GetTransform();
+				const float Yaw = static_cast<float>(Transform.GetRotation().Rotator().Yaw);
+				VA_SwarmRenderFeed::Append(S, Transform, Yaw, Anims[It], VA_SwarmRenderFeed::GetStateClip(Samples.Newest().State, Velocity, Yaw), Now);
 			}
 		});
 

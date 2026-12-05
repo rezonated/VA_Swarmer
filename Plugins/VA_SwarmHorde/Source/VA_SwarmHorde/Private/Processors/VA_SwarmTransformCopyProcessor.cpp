@@ -49,7 +49,9 @@ void UVA_SwarmTransformCopyProcessor::Execute(FMassEntityManager& EntityManager,
 				const FVA_SwarmMoveFragment& Move = Moves[It];
 				const FVA_SwarmBrainFragment& Brain = Brains[It];
 				float& Yaw = Facings[It].Yaw;
-				if (Brain.State == EVA_SwarmFodderState::Move)
+				// A fodder holding a ring slot faces its player and strafes to the slot. Without a slot it faces its walk direction.
+				const bool bHoldsSlot = Brain.Slot != VA_SwarmHorde::NoSlot;
+				if (Brain.State == EVA_SwarmFodderState::Move && !bHoldsSlot)
 				{
 					// Faster than 20 cm/s
 					if (Move.Velocity.SizeSquared() > 400.f)
@@ -57,7 +59,8 @@ void UVA_SwarmTransformCopyProcessor::Execute(FMassEntityManager& EntityManager,
 						Yaw = FMath::RadiansToDegrees(FMath::Atan2(Move.Velocity.Y, Move.Velocity.X));
 					}
 				}
-				else if ((Brain.State == EVA_SwarmFodderState::Wait || Brain.State == EVA_SwarmFodderState::Recover)
+				else if ((Brain.State == EVA_SwarmFodderState::Move || Brain.State == EVA_SwarmFodderState::Wait
+							 || Brain.State == EVA_SwarmFodderState::Recover)
 						 && Brain.TargetPlayer != VA_SwarmHorde::NoPlayer)
 				{
 					const FVector2f ToPlayer = Shared.PlayerPositions[Brain.TargetPlayer] - Move.Position;

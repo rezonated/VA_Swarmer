@@ -44,6 +44,22 @@ namespace VA_SwarmClip
 	inline constexpr uint8 Flinch = 4;
 	inline constexpr uint8 FirstDeath = 5;
 	inline constexpr uint8 NumDeaths = 3;
+	// Jog clips for the seven directions after forward (Run), clockwise: forward right, right, back right, back, back left, left, forward left
+	inline constexpr uint8 FirstStrafe = 8;
+
+	// The idle, run and strafe clips loop. A flinch plays over them.
+	inline constexpr bool IsLocomotion(uint8 Clip)
+	{
+		return Clip <= Run || Clip >= FirstStrafe;
+	}
+
+	// The jog clip for a walk direction relative to the facing: Run within 22.5 degrees of forward, otherwise the nearest strafe clip
+	inline uint8 GetMoveClip(const FVector2f& Direction, float FacingYawDegrees)
+	{
+		const float Relative = FMath::RadiansToDegrees(FMath::Atan2(Direction.Y, Direction.X)) - FacingYawDegrees;
+		const int32 Index = (FMath::RoundToInt(Relative / 45.f) % 8 + 8) % 8;
+		return Index == 0 ? Run : static_cast<uint8>(FirstStrafe + Index - 1);
+	}
 
 	// Bit 8 of a render feed clip value: the body flies on an arc from the hit direction. Bits 16 to 23 hold that direction.
 	inline constexpr int32 LaunchBit = 1 << 8;
