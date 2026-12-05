@@ -146,9 +146,13 @@ void AVA_SwarmHUD::DrawHUD()
 	const AVA_SwarmPlayerController* Controller = Cast<AVA_SwarmPlayerController>(GetOwningPlayerController());
 	const UVA_SwarmGameInstance* Instance = GetGameInstance<UVA_SwarmGameInstance>();
 
-	// The quit confirmation replaces the failure message while it waits for the second press
+	// The quit confirmation replaces the other messages while it waits for the second press. A join in progress replaces the last failure.
 	static const FText QuitText = LOCTEXT("QuitConfirm", "Other players are connected. Press Escape again to quit.");
-	const FText& Message = Controller && Controller->IsQuitPending() ? QuitText : Instance ? Instance->GetFailureMessage() : FText::GetEmpty();
+	static const FText ConnectingText = LOCTEXT("Connecting", "Connecting to the host...");
+	const FText& Message = Controller && Controller->IsQuitPending() ? QuitText
+						 : !Instance                                 ? FText::GetEmpty()
+						 : Instance->IsJoining()                     ? ConnectingText
+																	 : Instance->GetFailureMessage();
 	if (MessageText && !Message.IdenticalTo(ShownMessage))
 	{
 		ShownMessage = Message;

@@ -31,6 +31,9 @@ public:
 	// The last failure, empty after a successful join
 	const FText& GetFailureMessage() const { return FailureMessage; }
 
+	// A join is waiting for the host to answer, which can last until the 20 s connection timeout
+	bool IsJoining() const;
+
 	// Opens the arena as a listen server, or alone in a browser
 	void HostMatch();
 

@@ -59,6 +59,12 @@ void UVA_SwarmGameInstance::Travel(const FString& Url)
 	GetEngine()->SetClientTravel(GetWorld(), *Url, TRAVEL_Absolute);
 }
 
+bool UVA_SwarmGameInstance::IsJoining() const
+{
+	const FWorldContext* Context = GetWorldContext();
+	return Context && Context->PendingNetGame != nullptr;
+}
+
 void UVA_SwarmGameInstance::HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver, ENetworkFailure::Type FailureType, const FString& ErrorString)
 {
 	const FText VersionMismatch = NSLOCTEXT("VA_Swarm", "VersionMismatch", "The host runs another version of the game.");
