@@ -30,7 +30,7 @@ public class VA_SwarmGame : ModuleRules
 		});
 
 		PublicDependencyModuleNames.Add("DeveloperSettings");
-		PrivateDependencyModuleNames.AddRange(new string[] { "EngineSettings", "InputCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "EngineSettings", "InputCore", "Niagara" });
 
 		SetupIrisSupport(Target);
 	}

@@ -9,6 +9,7 @@
 #include "VA_SwarmCharacter.generated.h"
 
 class UCameraComponent;
+class UNiagaraComponent;
 class USpringArmComponent;
 class UStaticMeshComponent;
 class UVA_ComboComponent;
@@ -16,7 +17,7 @@ class UVA_SwarmHitstopComponent;
 class UVA_TracerComponent;
 struct FVA_TraceHit;
 
-// The player character. Its ability system lives on the player state. The combo component runs the combos, and the tracer sweeps the baton
+// The player character. Its ability system lives on the player state. The combo component runs the combos, and the tracer sweeps the sword
 // during the trace windows of the combo montages.
 UCLASS()
 class VA_SWARMGAME_API AVA_SwarmCharacter
@@ -41,6 +42,8 @@ public:
 	// Host. Ragdolls the body on every machine and removes it after PlayerBodySeconds.
 	void Die();
 
+	virtual void Tick(float DeltaSeconds) override;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -62,18 +65,29 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Combat")
 	TObjectPtr<UVA_TracerComponent> Tracer;
 
-	// The baton, on the right hand. Trace shapes name it by the component tag Weapon.
+	// The sword, on the right hand. Trace shapes name it by the component tag Weapon.
 	UPROPERTY(VisibleAnywhere, Category = "Combat")
 	TObjectPtr<UStaticMeshComponent> Weapon;
 
 	UPROPERTY(VisibleAnywhere, Category = "Combat")
 	TObjectPtr<UVA_SwarmHitstopComponent> Hitstop;
 
+	// Swish behind the blade while a trace window is open
+	UPROPERTY(VisibleAnywhere, Category = "Effects")
+	TObjectPtr<UNiagaraComponent> SwordTrail;
+
+	// Swoosh behind the body while it moves at dash speed
+	UPROPERTY(VisibleAnywhere, Category = "Effects")
+	TObjectPtr<UNiagaraComponent> DashTrail;
+
 private:
 	void InitAbilityActorInfo();
 	void OnAnyTraceHit(UVA_TracerComponent& HitTracer, const FVA_TraceHit& Hit);
 	void SetBarRegistered(bool bRegistered);
+	void UpdateTrails();
 
 	FDelegateHandle TraceHitHandle;
 	bool bBarRegistered = false;
+	bool bSwordTrailOn = false;
+	bool bDashTrailOn = false;
 };

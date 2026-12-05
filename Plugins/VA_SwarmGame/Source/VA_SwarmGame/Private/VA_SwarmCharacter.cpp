@@ -4,6 +4,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "ActorComponents/VA_ComboComponent.h"
+#include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -13,6 +14,9 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GAS/VA_SwarmAttributeSets.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
+#include "VA_AnimNotifyState_TraceWindow.h"
 #include "VA_SwarmBarTypes.h"
 #include "VA_SwarmGameSettings.h"
 #include "VA_SwarmHitstop.h"
@@ -23,6 +27,51 @@
 #include "VA_TracerComponent.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(VA_SwarmCharacter)
+
+namespace VA_SwarmCharacterPrivate
+{
+	// The blade runs along the sword's +Y from the guard at -22 cm to the tip at 66.4 cm (make_sword.py)
+	constexpr double BladeCenter = 22.2;
+	constexpr float BladeLength = 88.4f;
+	constexpr float SwordTrailSeconds = 0.2f;
+	const FLinearColor SwordTrailColor(0.15f, 0.45f, 1.f, 1.f);
+
+	// The dash ribbon stands up through the capsule, from 10 cm to 170 cm above the floor
+	constexpr float DashTrailWidth = 160.f;
+	constexpr float DashTrailSeconds = 0.25f;
+	const FLinearColor DashTrailColor(0.6f, 0.8f, 1.f, 0.6f);
+
+	// NS_Trail user parameters
+	const FName TrailWidthName(TEXT("TrailWidth"));
+	const FName TrailLifetimeName(TEXT("TrailLifetime"));
+	const FName TrailColorName(TEXT("TrailColor"));
+
+	void SetTrailLook(UNiagaraComponent& Trail, UNiagaraSystem& System, float Width, float Seconds, const FLinearColor& Color)
+	{
+		Trail.SetAsset(&System);
+		Trail.SetVariableFloat(TrailWidthName, Width);
+		Trail.SetVariableFloat(TrailLifetimeName, Seconds);
+		Trail.SetVariableLinearColor(TrailColorName, Color);
+	}
+
+	// Deactivating lets the ribbon fade out. IsActive stays true while it fades, so bOn tracks the requested state.
+	void SetTrailActive(UNiagaraComponent& Trail, bool& bOn, bool bActive)
+	{
+		if (bActive == bOn)
+		{
+			return;
+		}
+		bOn = bActive;
+		if (bActive)
+		{
+			Trail.Activate(true);
+		}
+		else
+		{
+			Trail.Deactivate();
+		}
+	}
+} // namespace VA_SwarmCharacterPrivate
 
 AVA_SwarmCharacter::AVA_SwarmCharacter(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
@@ -58,6 +107,16 @@ AVA_SwarmCharacter::AVA_SwarmCharacter(const FObjectInitializer& ObjectInitializ
 	Weapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Weapon->ComponentTags.Add(TEXT("Weapon"));
 	Hitstop = CreateDefaultSubobject<UVA_SwarmHitstopComponent>(TEXT("Hitstop"));
+
+	// NS_Trail widens its ribbon along the component's Y axis: along the blade for the sword, straight up for the dash
+	SwordTrail = CreateDefaultSubobject<UNiagaraComponent>(TEXT("SwordTrail"));
+	SwordTrail->SetupAttachment(Weapon);
+	SwordTrail->SetRelativeLocation(FVector(0.0, VA_SwarmCharacterPrivate::BladeCenter, 0.0));
+	SwordTrail->SetAutoActivate(false);
+	DashTrail = CreateDefaultSubobject<UNiagaraComponent>(TEXT("DashTrail"));
+	DashTrail->SetupAttachment(RootComponent);
+	DashTrail->SetRelativeRotation(FRotator(0.0, 0.0, 90.0));
+	DashTrail->SetAutoActivate(false);
 }
 
 UAbilitySystemComponent* AVA_SwarmCharacter::GetAbilitySystemComponent() const
@@ -100,6 +159,47 @@ void AVA_SwarmCharacter::BeginPlay()
 	Super::BeginPlay();
 	TraceHitHandle = UVA_TracerComponent::OnAnyHit.AddUObject(this, &AVA_SwarmCharacter::OnAnyTraceHit);
 	SetBarRegistered(true);
+
+	UNiagaraSystem* Trail = GetNetMode() != NM_DedicatedServer ? UVA_SwarmGameSettings::Get().TrailSystem.LoadSynchronous() : nullptr;
+	if (Trail)
+	{
+		using namespace VA_SwarmCharacterPrivate;
+		SetTrailLook(*SwordTrail, *Trail, BladeLength, SwordTrailSeconds, SwordTrailColor);
+		SetTrailLook(*DashTrail, *Trail, DashTrailWidth, DashTrailSeconds, DashTrailColor);
+	}
+}
+
+void AVA_SwarmCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	UpdateTrails();
+}
+
+void AVA_SwarmCharacter::UpdateTrails()
+{
+	if (!SwordTrail->GetAsset())
+	{
+		return;
+	}
+	// The montage plays on every machine, so remote players swish too
+	bool bSwinging = false;
+	if (const UAnimInstance* Anim = GetMesh()->GetAnimInstance())
+	{
+		for (const FAnimNotifyEvent& Notify : Anim->ActiveAnimNotifyState)
+		{
+			if (Cast<UVA_AnimNotifyState_TraceWindow>(Notify.NotifyStateClass))
+			{
+				bSwinging = true;
+				break;
+			}
+		}
+	}
+	VA_SwarmCharacterPrivate::SetTrailActive(*SwordTrail, bSwordTrailOn, bSwinging);
+
+	// The dash moves at DashDistance / DashSeconds, 2400 cm/s by default. Half of that is well above the run speed.
+	const UVA_SwarmGameSettings& Settings = UVA_SwarmGameSettings::Get();
+	const double HalfDashSpeed = 0.5 * Settings.DashDistance / FMath::Max(Settings.DashSeconds, 0.01f);
+	VA_SwarmCharacterPrivate::SetTrailActive(*DashTrail, bDashTrailOn, GetVelocity().SizeSquared2D() > FMath::Square(HalfDashSpeed));
 }
 
 void AVA_SwarmCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)

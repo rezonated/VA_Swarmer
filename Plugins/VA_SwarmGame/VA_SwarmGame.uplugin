@@ -24,6 +24,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "Niagara",
+			"Enabled": true
+		},
+		{
 			"Name": "VA_SwarmCore",
 			"Enabled": true
 		},

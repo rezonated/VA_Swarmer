@@ -9,6 +9,7 @@
 class AVA_SwarmCharacter;
 class AVA_SwarmElite;
 class UMaterialInterface;
+class UNiagaraSystem;
 class UInputAction;
 class UInputMappingContext;
 class UUserWidget;
@@ -136,6 +137,10 @@ public:
 	// Overlay material an elite shows when it loses health
 	UPROPERTY(Config, EditAnywhere, Category = "Content")
 	TSoftObjectPtr<UMaterialInterface> HitFlashMaterial;
+
+	// Ribbon of the sword swish and the dash swoosh. AVA_SwarmCharacter sets each one's width, lifetime and color.
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftObjectPtr<UNiagaraSystem> TrailSystem;
 
 	// Widgets that AVA_SwarmHUD shows. VA_SwarmWidgetNames lists the widget names each one needs.
 	UPROPERTY(Config, EditAnywhere, Category = "Content")
