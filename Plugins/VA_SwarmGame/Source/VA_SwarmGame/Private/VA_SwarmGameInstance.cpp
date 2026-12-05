@@ -61,18 +61,23 @@ void UVA_SwarmGameInstance::Travel(const FString& Url)
 
 void UVA_SwarmGameInstance::HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver, ENetworkFailure::Type FailureType, const FString& ErrorString)
 {
+	const FText VersionMismatch = NSLOCTEXT("VA_Swarm", "VersionMismatch", "The host runs another version of the game.");
 	switch (FailureType)
 	{
 		case ENetworkFailure::OutdatedClient:
 		case ENetworkFailure::OutdatedServer:
-			FailureMessage = NSLOCTEXT("VA_Swarm", "VersionMismatch", "The host runs another version of the game.");
+			FailureMessage = VersionMismatch;
 			break;
 		case ENetworkFailure::ConnectionLost:
 			FailureMessage = NSLOCTEXT("VA_Swarm", "HostLeft", "The connection to the host was lost. The host may have quit.");
 			break;
 		default:
-			FailureMessage = ErrorString.Contains(TEXT("Server full")) ? NSLOCTEXT("VA_Swarm", "ServerFull", "The match is full.")
-																	   : NSLOCTEXT("VA_Swarm", "ConnectFailed", "Could not connect to the host.");
+			// The engine follows a version mismatch with a pending connection failure for the same join, so the version message stays
+			if (!FailureMessage.EqualTo(VersionMismatch))
+			{
+				FailureMessage = ErrorString.Contains(TEXT("Server full")) ? NSLOCTEXT("VA_Swarm", "ServerFull", "The match is full.")
+																		   : NSLOCTEXT("VA_Swarm", "ConnectFailed", "Could not connect to the host.");
+			}
 			break;
 	}
 	UE_LOG(LogVA_SwarmGame, Warning, TEXT("Network failure %s: %s"), ENetworkFailure::ToString(FailureType), *ErrorString);
