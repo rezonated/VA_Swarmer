@@ -44,8 +44,10 @@ if ($Local) {
     $scheme = "https"
 }
 
-$relayArgs = @("-I", (Join-Path $web "ws_relay.py"), "--bind", $Address, "--port", "8889") + $allow + $tls
-$relay = Start-Process -FilePath $python -ArgumentList $relayArgs -PassThru -NoNewWindow
+# The wrapper runs the relay on the selector event loop, so a browser client can follow a host restart (see the wrapper)
+$relayArgs = @("-I", (Join-Path $PSScriptRoot "ws_relay_selector.py"), (Join-Path $web "ws_relay.py"), "--bind", $Address, "--port", "8889") + $allow + $tls
+# Start-Process joins the arguments with spaces without quoting them, and the engine path has spaces
+$relay = Start-Process -FilePath $python -ArgumentList ($relayArgs | ForEach-Object { '"{0}"' -f $_ }) -PassThru -NoNewWindow
 try {
     Write-Host "Game page: $($scheme)://$($Address):$Port/index.html"
     & $python -I (Join-Path $web "serve.py") --root $root --port $Port --bind $Address @tls
