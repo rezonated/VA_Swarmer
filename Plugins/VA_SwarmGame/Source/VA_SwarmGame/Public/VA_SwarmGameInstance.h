@@ -13,7 +13,7 @@ class UNetDriver;
  * The game instance. Shipping game builds ignore a map on the command line (GameInstance.cpp,
  * UE_ALLOW_MAP_OVERRIDE_IN_SHIPPING), so after the default
 
- * * map loads, -SwarmHost opens the server default map with ?listen
+ * * map loads, -SwarmHost opens the server default map with ?listen (alone in a browser)
  * and -SwarmJoin=<address> joins a host. Network and travel failures keep a readable
  *
  * message, which the HUD shows in the lobby that the
@@ -31,7 +31,7 @@ public:
 	// The last failure, empty after a successful join
 	const FText& GetFailureMessage() const { return FailureMessage; }
 
-	// Opens the arena as a listen server
+	// Opens the arena as a listen server, or alone in a browser
 	void HostMatch();
 
 	// Travels to the host at Address

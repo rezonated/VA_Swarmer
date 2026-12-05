@@ -100,8 +100,13 @@ void AVA_SwarmHUD::AddLobbyWidgets(APlayerController& LocalController)
 	if (UButton* Host = FindWidget<UButton>(Lobby, VA_SwarmWidgetNames::HostButton))
 	{
 		Host->OnClicked.AddDynamic(this, &AVA_SwarmHUD::HandleHostClicked);
-		// A browser cannot listen for connections
-		Show(Host, !PLATFORM_WASM, ESlateVisibility::Visible);
+#if PLATFORM_WASM
+		// A browser cannot listen for connections, so the button starts a match alone
+		if (UTextBlock* Label = Cast<UTextBlock>(Host->GetChildAt(0)))
+		{
+			Label->SetText(LOCTEXT("PlaySolo", "Play solo"));
+		}
+#endif
 	}
 
 	FInputModeGameAndUI InputMode;

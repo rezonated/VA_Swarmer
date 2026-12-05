@@ -42,7 +42,8 @@ void UVA_SwarmGameInstance::OnStart()
 
 void UVA_SwarmGameInstance::HostMatch()
 {
-	Travel(UGameMapsSettings::GetGameDefaultMap(EDefaultMapRequestType::Server) + TEXT("?listen"));
+	// A browser cannot listen for connections, so there the match runs alone, with the simulation in the browser
+	Travel(UGameMapsSettings::GetGameDefaultMap(EDefaultMapRequestType::Server) + (PLATFORM_WASM ? TEXT("") : TEXT("?listen")));
 }
 
 void UVA_SwarmGameInstance::JoinMatch(const FString& Address)
