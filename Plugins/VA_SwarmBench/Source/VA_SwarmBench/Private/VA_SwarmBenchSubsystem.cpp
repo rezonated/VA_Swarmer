@@ -458,6 +458,28 @@ void UVA_SwarmBenchSubsystem::FinishScene()
 {
 	bFinished = true;
 	bCapturing = false;
+
+	// A browser keeps the file in its own storage, so the log carries a summary
+	Scratch.Reset();
+	int32 SlowFrames = 0;
+	double GameMs = 0.0;
+	double Fodder = 0.0;
+	for (const FRow& Row : Rows)
+	{
+		Scratch.Add(Row.FrameMs);
+		SlowFrames += Row.FrameMs > VA_SwarmBench::FrameBudgetMs ? 1 : 0;
+		GameMs += Row.GameMs;
+		Fodder += Row.Fodder;
+	}
+	Scratch.Sort();
+	const int32 NumFrames = Scratch.Num();
+	if (NumFrames > 0)
+	{
+		UE_LOG(LogVA_SwarmBench, Display,
+			TEXT("%s summary: %d frames, frame median %.2f ms, 95th percentile %.2f ms, %.1f%% over %.1f ms, mean game thread %.2f ms, mean fodder %.0f"),
+			*SceneName, NumFrames, Scratch[NumFrames / 2], Scratch[FMath::Min(NumFrames - 1, FMath::FloorToInt32(NumFrames * 0.95f))],
+			100.0 * SlowFrames / NumFrames, VA_SwarmBench::FrameBudgetMs, GameMs / NumFrames, Fodder / NumFrames);
+	}
 	SaveCsv(SceneName, TEXT("Scene"));
 
 	// The file is complete once SaveStringToFile returns, so the game can quit now
