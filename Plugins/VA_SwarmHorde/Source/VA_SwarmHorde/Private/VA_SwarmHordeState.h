@@ -107,6 +107,16 @@ struct FVA_SwarmHordeState
 	TArray<int32> FeedClips;
 	TArray<float> FeedClipStarts;
 
+	// Fodder the render feed draws for the first time this frame, reused every frame
+	struct FNewFeedEntry
+	{
+		FVector3f Position;
+		float Yaw;
+		int32 Clip;
+		float ClipStart;
+	};
+	TArray<FNewFeedEntry> NewFeed;
+
 	FVector2f ArenaMin = FVector2f::ZeroVector;
 	FVector2f ArenaMax = FVector2f::ZeroVector;
 	float FloorZ = 0.f;

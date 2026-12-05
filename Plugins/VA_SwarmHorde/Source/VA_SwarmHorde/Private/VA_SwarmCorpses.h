@@ -26,8 +26,8 @@ public:
 
 	void AddRecord(const FVA_SwarmDeathRecord& Record, float Now);
 
-	// A removed fodder at its last drawn position. Its body comes from its record, or from FlushWaiting.
-	void AddRemoval(uint32 NetId, const FVector2f& Position, float Now);
+	// A removed fodder as it was last drawn. Its body comes from its record, or from FlushWaiting.
+	void AddRemoval(uint32 NetId, const FVector2f& Position, float Now, float Yaw = 0.f, uint8 Clip = VA_SwarmClip::Idle, float ClipStart = 0.f);
 
 	// Drops a waiting removal: the fodder came back
 	void CancelRemoval(uint32 NetId);
@@ -39,17 +39,24 @@ public:
 	bool IsHidden(uint32 NetId) const { return Hidden.Contains(NetId); }
 	bool HasHidden() const { return !Hidden.IsEmpty(); }
 
-	TConstArrayView<FCorpse> GetCorpses() const { return Corpses; }
-
-private:
-	void AddCorpse(const FCorpse& Corpse);
-
 	struct FRemoval
 	{
 		FVector2f Position;
 		float Time;
 		uint32 NetId;
+		// The pose it was last drawn in, which the feed keeps drawing until the body starts
+		float Yaw;
+		float ClipStart;
+		uint8 Clip;
 	};
+
+	TConstArrayView<FCorpse> GetCorpses() const { return Corpses; }
+
+	// Removals still waiting for their record
+	TConstArrayView<FRemoval> GetWaiting() const { return Waiting; }
+
+private:
+	void AddCorpse(const FCorpse& Corpse);
 
 	TArray<FCorpse> Corpses;
 	TArray<FRemoval> Waiting;

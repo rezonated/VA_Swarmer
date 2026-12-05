@@ -208,12 +208,16 @@ void FVA_SwarmClientBubbleHandler::RemovePending(const int32 FinalSize)
 				continue;
 			}
 			FVector2f Position = Item.Agent.GetPosition();
+			float Yaw = Item.Agent.GetYawDegrees();
 			if (const FTransformFragment* Transform = EntityManager.GetFragmentDataPtr<FTransformFragment>(Info->Entity))
 			{
 				const FVector Location = Transform->GetTransform().GetLocation();
 				Position = FVector2f(static_cast<float>(Location.X), static_cast<float>(Location.Y));
+				Yaw = static_cast<float>(Transform->GetTransform().GetRotation().Rotator().Yaw);
 			}
-			Horde->GetState().Corpses.AddRemoval(Item.Agent.GetNetID().GetValue(), Position, Now);
+			const FVA_SwarmClientAnimFragment* Anim = EntityManager.GetFragmentDataPtr<FVA_SwarmClientAnimFragment>(Info->Entity);
+			Horde->GetState().Corpses.AddRemoval(
+				Item.Agent.GetNetID().GetValue(), Position, Now, Yaw, Anim ? Anim->Clip : VA_SwarmClip::Idle, Anim ? Anim->ClipStartTime : Now);
 		}
 	}
 	Super::PreReplicatedRemove(PendingRemovals, FinalSize);

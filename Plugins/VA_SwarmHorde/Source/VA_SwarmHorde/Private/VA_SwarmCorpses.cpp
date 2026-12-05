@@ -45,11 +45,11 @@ void FVA_SwarmCorpses::AddRecord(const FVA_SwarmDeathRecord& Record, float Now)
 	}
 }
 
-void FVA_SwarmCorpses::AddRemoval(uint32 NetId, const FVector2f& Position, float Now)
+void FVA_SwarmCorpses::AddRemoval(uint32 NetId, const FVector2f& Position, float Now, float Yaw, uint8 Clip, float ClipStart)
 {
 	if (Hidden.Remove(NetId) == 0)
 	{
-		Waiting.Add({Position, Now, NetId});
+		Waiting.Add({Position, Now, NetId, Yaw, ClipStart, Clip});
 	}
 }
 

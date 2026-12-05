@@ -204,6 +204,9 @@ struct VA_SWARMHORDE_API FVA_SwarmClientAnimFragment : public FMassFragment
 
 	// Host. The clip for the fodder's state and velocity before a flinch, which the replication processor sends to clients.
 	uint8 StateClip = 0;
+
+	// Set once the render feed has drawn this fodder
+	bool bFed = false;
 };
 
 // One fodder death as the host sends it to clients: 10 bytes on the wire

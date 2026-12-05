@@ -62,7 +62,14 @@ namespace VA_SwarmRenderFeed
 			}
 			Anim.Clip = Clip;
 		}
-		S.FeedPositions.Add(FVector3f(Transform.GetLocation()));
+		const FVector3f Position(Transform.GetLocation());
+		if (!Anim.bFed)
+		{
+			Anim.bFed = true;
+			S.NewFeed.Add({Position, Yaw, Clip, Anim.ClipStartTime});
+			return;
+		}
+		S.FeedPositions.Add(Position);
 		S.FeedYaws.Add(Yaw);
 		S.FeedClips.Add(Clip);
 		S.FeedClipStarts.Add(Anim.ClipStartTime);
@@ -114,6 +121,29 @@ void UVA_SwarmRenderFeedProcessor::Execute(FMassEntityManager& EntityManager, FM
 	S.FeedYaws.Reset();
 	S.FeedClips.Reset();
 	S.FeedClipStarts.Reset();
+	S.NewFeed.Reset();
+
+	// Entries past last frame's count go to particles the fodder system spawns this frame. While the feed grew, as in the first seconds of a match,
+	// corpses at the end landed there every frame and blinked. So corpses come first, then removals waiting for their record in the pose they
+	// were last drawn in, then fodder drawn before, then fodder drawn for the first time. A body or a waiting removal replaces a fodder that
+	// left the feed, so only first-time fodder land past last frame's count.
+	for (const FVA_SwarmCorpses::FCorpse& Corpse : S.Corpses.GetCorpses())
+	{
+		const int32 Death = VA_SwarmClip::FirstDeath + (Corpse.ClipAndLaunch & ~FVA_SwarmDeathRecord::LaunchFlag) % VA_SwarmClip::NumDeaths;
+		const int32 Launch = (Corpse.ClipAndLaunch & FVA_SwarmDeathRecord::LaunchFlag) ? VA_SwarmClip::LaunchBit : 0;
+		S.FeedPositions.Add(FVector3f(Corpse.Position.X, Corpse.Position.Y, S.FloorZ));
+		S.FeedYaws.Add(static_cast<float>(VA_SwarmQuantize::UnpackAngle(Corpse.HitDirection)));
+		S.FeedClips.Add(Death | Launch | (Corpse.HitDirection << VA_SwarmClip::HitDirectionShift));
+		S.FeedClipStarts.Add(Corpse.StartTime);
+	}
+	// The removal can come a few frames before the record, and the fodder would vanish until its body starts
+	for (const FVA_SwarmCorpses::FRemoval& Removal : S.Corpses.GetWaiting())
+	{
+		S.FeedPositions.Add(FVector3f(Removal.Position.X, Removal.Position.Y, S.FloorZ));
+		S.FeedYaws.Add(Removal.Yaw);
+		S.FeedClips.Add(Removal.Clip);
+		S.FeedClipStarts.Add(Removal.ClipStart);
+	}
 
 	HostQuery.ForEachEntityChunk(Context,
 		[&S, Now](FMassExecutionContext& Chunk)
@@ -158,14 +188,12 @@ void UVA_SwarmRenderFeedProcessor::Execute(FMassEntityManager& EntityManager, FM
 			}
 		});
 
-	for (const FVA_SwarmCorpses::FCorpse& Corpse : S.Corpses.GetCorpses())
+	for (const FVA_SwarmHordeState::FNewFeedEntry& Entry : S.NewFeed)
 	{
-		const int32 Death = VA_SwarmClip::FirstDeath + (Corpse.ClipAndLaunch & ~FVA_SwarmDeathRecord::LaunchFlag) % VA_SwarmClip::NumDeaths;
-		const int32 Launch = (Corpse.ClipAndLaunch & FVA_SwarmDeathRecord::LaunchFlag) ? VA_SwarmClip::LaunchBit : 0;
-		S.FeedPositions.Add(FVector3f(Corpse.Position.X, Corpse.Position.Y, S.FloorZ));
-		S.FeedYaws.Add(static_cast<float>(VA_SwarmQuantize::UnpackAngle(Corpse.HitDirection)));
-		S.FeedClips.Add(Death | Launch | (Corpse.HitDirection << VA_SwarmClip::HitDirectionShift));
-		S.FeedClipStarts.Add(Corpse.StartTime);
+		S.FeedPositions.Add(Entry.Position);
+		S.FeedYaws.Add(Entry.Yaw);
+		S.FeedClips.Add(Entry.Clip);
+		S.FeedClipStarts.Add(Entry.ClipStart);
 	}
 
 	UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayVector(Niagara, VA_SwarmRenderFeed::PositionsName, TConstArrayView<FVector3f>(S.FeedPositions));

@@ -40,18 +40,23 @@ bool FVA_SwarmCorpsesRecordFirstTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// A removal before its record: no body until the record, which comes within the wait
+// A removal before its record: no body until the record, which comes within the wait. The removal keeps its last pose for the feed meanwhile.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVA_SwarmCorpsesRemovalFirstTest, "VA_Swarm.Horde.DeathRecords.RecordAfterRemoval", VA_SwarmHordeTests::TestFlags)
 
 bool FVA_SwarmCorpsesRemovalFirstTest::RunTest(const FString& Parameters)
 {
 	FVA_SwarmCorpses Corpses;
 	Corpses.Init(1024, 4.f, 0.5f);
-	Corpses.AddRemoval(7, FVector2f(90.f, 190.f), 1.f);
+	Corpses.AddRemoval(7, FVector2f(90.f, 190.f), 1.f, 45.f, 3, 0.8f);
 	Corpses.Update(1.2f, {});
 	TestEqual(TEXT("no body while waiting"), Corpses.GetCorpses().Num(), 0);
+	TestEqual(TEXT("one waiting removal"), Corpses.GetWaiting().Num(), 1);
+	TestEqual(TEXT("waiting yaw"), Corpses.GetWaiting()[0].Yaw, 45.f);
+	TestEqual(TEXT("waiting clip"), Corpses.GetWaiting()[0].Clip, static_cast<uint8>(3));
+	TestEqual(TEXT("waiting clip start"), Corpses.GetWaiting()[0].ClipStart, 0.8f);
 	Corpses.AddRecord(VA_SwarmCorpsesTests::MakeRecord(7, 100.f, 200.f), 1.3f);
 	TestEqual(TEXT("body from the record"), Corpses.GetCorpses().Num(), 1);
+	TestEqual(TEXT("not waiting after the record"), Corpses.GetWaiting().Num(), 0);
 	TestFalse(TEXT("nothing hidden"), Corpses.IsHidden(7));
 	Corpses.Update(2.f, {});
 	TestEqual(TEXT("no body from the removal"), Corpses.GetCorpses().Num(), 1);
