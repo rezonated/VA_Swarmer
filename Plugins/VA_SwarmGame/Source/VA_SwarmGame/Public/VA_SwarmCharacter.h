@@ -112,6 +112,10 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UAnimMontage>> HitReactMontages;
 
+	// Null unless dynamic shadows are off
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> BlobShadow;
+
 	FDelegateHandle TraceHitHandle;
 	float CameraZoomTarget = 0.f;
 	bool bBarRegistered = false;

@@ -11,6 +11,7 @@ class AVA_SwarmElite;
 class UAnimMontage;
 class UMaterialInterface;
 class UNiagaraSystem;
+class UStaticMesh;
 class UInputAction;
 class UInputMappingContext;
 class UUserWidget;
@@ -160,6 +161,10 @@ public:
 	// Ribbon of the sword swish and the dash swoosh. AVA_SwarmCharacter sets each one's width, lifetime and color.
 	UPROPERTY(Config, EditAnywhere, Category = "Content")
 	TSoftObjectPtr<UNiagaraSystem> TrailSystem;
+
+	// Disc under each player and elite when dynamic shadows are off (VA_SwarmBlobShadow.h)
+	UPROPERTY(Config, EditAnywhere, Category = "Content")
+	TSoftObjectPtr<UStaticMesh> BlobShadowMesh;
 
 	// Widgets that AVA_SwarmHUD shows. VA_SwarmWidgetNames lists the widget names each one needs.
 	UPROPERTY(Config, EditAnywhere, Category = "Content")

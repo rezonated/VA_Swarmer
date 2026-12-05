@@ -19,6 +19,7 @@
 #include "NiagaraSystem.h"
 #include "VA_AnimNotifyState_TraceWindow.h"
 #include "VA_SwarmBarTypes.h"
+#include "VA_SwarmBlobShadow.h"
 #include "VA_SwarmGameLog.h"
 #include "VA_SwarmGameSettings.h"
 #include "VA_SwarmHitstop.h"
@@ -194,6 +195,7 @@ void AVA_SwarmCharacter::BeginPlay()
 
 	CameraZoomTarget = CameraBoom->TargetArmLength;
 	UpdateCamera(0.f);
+	BlobShadow = VA_SwarmBlobShadow::Add(*this);
 
 	for (const TSoftObjectPtr<UAnimMontage>& Montage : UVA_SwarmGameSettings::Get().DashMontages)
 	{
@@ -390,4 +392,8 @@ void AVA_SwarmCharacter::MulticastDie_Implementation()
 	GetCharacterMovement()->DisableMovement();
 	GetMesh()->SetCollisionProfileName(TEXT("Ragdoll"));
 	GetMesh()->SetSimulatePhysics(true);
+	if (BlobShadow)
+	{
+		BlobShadow->SetVisibility(false);
+	}
 }

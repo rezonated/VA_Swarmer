@@ -6,6 +6,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerState.h"
@@ -18,6 +19,7 @@
 #include "TimerManager.h"
 #include "VA_FlowFieldSubsystem.h"
 #include "VA_SwarmBarTypes.h"
+#include "VA_SwarmBlobShadow.h"
 #include "VA_SwarmGameSettings.h"
 #include "VA_SwarmGameLog.h"
 #include "VA_SwarmGameState.h"
@@ -79,6 +81,7 @@ void AVA_SwarmElite::BeginPlay()
 		AbilitySystem->GiveAbility(FGameplayAbilitySpec(UVA_SwarmAbility_EliteSlam::StaticClass(), 1));
 		HealthSet->OnOutOfHealth.AddUObject(this, &AVA_SwarmElite::OnOutOfHealth);
 	}
+	BlobShadow = VA_SwarmBlobShadow::Add(*this);
 	ApplyActive();
 }
 
@@ -164,6 +167,10 @@ void AVA_SwarmElite::ApplyActive()
 		BodyMesh->SetRelativeTransform(MeshRelativeTransform);
 		Capsule->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 		GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+		if (BlobShadow)
+		{
+			BlobShadow->SetVisibility(true);
+		}
 	}
 	else
 	{
@@ -349,6 +356,10 @@ void AVA_SwarmElite::Ragdoll(const FVector& Impulse)
 	BodyMesh->SetCollisionProfileName(TEXT("Ragdoll"));
 	BodyMesh->SetSimulatePhysics(true);
 	BodyMesh->AddImpulse(Impulse, NAME_None, /*bVelChange*/ true);
+	if (BlobShadow)
+	{
+		BlobShadow->SetVisibility(false);
+	}
 }
 
 void AVA_SwarmElite::ShowTelegraph(const FGameplayCueParameters& Parameters) const

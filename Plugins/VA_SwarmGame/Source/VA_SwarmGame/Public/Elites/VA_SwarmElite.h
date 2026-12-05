@@ -9,6 +9,7 @@
 #include "VA_SwarmBarSource.h"
 #include "VA_SwarmElite.generated.h"
 
+class UStaticMeshComponent;
 class UVA_SwarmHealthSet;
 struct FOnAttributeChangeData;
 
@@ -83,6 +84,10 @@ private:
 	void OnHealthChanged(const FOnAttributeChangeData& Change);
 	void Flash();
 	void EndFlash();
+
+	// Null unless dynamic shadows are off
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> BlobShadow;
 
 	FTransform MeshRelativeTransform;
 	FTimerHandle ReturnTimer;
