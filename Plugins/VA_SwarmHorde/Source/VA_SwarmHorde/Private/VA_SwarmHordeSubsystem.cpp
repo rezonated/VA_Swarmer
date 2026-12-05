@@ -38,8 +38,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogVA_SwarmHorde, Log, All);
 
 namespace VA_SwarmHordeCVars
 {
-	// The ramp test's baseline is not measured yet. 3,000 is the design's bandwidth example.
-	int32 MaxFodder = 3000;
+	// The author set this from the solo stress test: the last count whose frame time p95 stayed within 16.7 ms at 3840x2560 on the test PC
+	int32 MaxFodder = 5500;
 	FAutoConsoleVariableRef CVarMaxFodder(TEXT("VA.Swarm.MaxFodder"), MaxFodder, TEXT("Fodder alive at once. The host stops spawning at this count."));
 
 	// Death records per RPC, so one RPC stays near 1 KB
