@@ -75,6 +75,7 @@ void UVA_SwarmSteeringProcessor::Execute(FMassEntityManager& EntityManager, FMas
 
 				FVector2f Desired;
 				int32 WaitPlayer = INDEX_NONE;
+				bool bQueues = false;
 				if (Brain.Slot != VA_SwarmHorde::NoSlot && Brain.TargetPlayer != VA_SwarmHorde::NoPlayer)
 				{
 					const FVector2f To = S.PlayerPositions[Brain.TargetPlayer] + S.Rings.GetSlotOffset(Brain.Slot) - Move.Position;
@@ -85,9 +86,20 @@ void UVA_SwarmSteeringProcessor::Execute(FMassEntityManager& EntityManager, FMas
 				}
 				else
 				{
-					// Without a slot, a fodder stops at the slot capture distance and waits for one instead of pushing into the rings
+					// Without a slot, a fodder waits for one at the slot capture distance instead of pushing into the rings. When the player walks or
+					// respawns into the crowd, a fodder inside that distance walks back out to it, slowing over the last meter.
 					WaitPlayer = S.Rings.FindWaitPlayer(Move.Position, S.PlayerPositions, WaitDistance);
-					Desired = WaitPlayer != INDEX_NONE ? FVector2f::ZeroVector : Flow.Sample(FVector(Move.Position.X, Move.Position.Y, S.FloorZ)) * Speed;
+					if (WaitPlayer != INDEX_NONE)
+					{
+						const FVector2f Out = Move.Position - S.PlayerPositions[WaitPlayer];
+						const float Distance = Out.Size();
+						Desired = Distance > 1.f ? Out / Distance * Speed * FMath::Min(1.f, (WaitDistance - Distance) / 100.f) : FVector2f::ZeroVector;
+					}
+					else
+					{
+						Desired = Flow.Sample(FVector(Move.Position.X, Move.Position.Y, S.FloorZ)) * Speed;
+						bQueues = true;
+					}
 				}
 
 				const FMassEntityHandle Self = Chunk.GetEntity(It);
@@ -111,6 +123,13 @@ void UVA_SwarmSteeringProcessor::Execute(FMassEntityManager& EntityManager, FMas
 						}
 					});
 
+				if (bQueues && FVector2f::DotProduct(Desired, Push) < 0.f)
+				{
+					// A fodder walking to the player stops at the crowd in front of it and slides along it, instead of pressing the crowd inward. Otherwise
+					// the crowd packs against the waiting fodder, and they cannot back away when the player steps toward them.
+					const FVector2f Back = Push.GetSafeNormal();
+					Desired -= Back * FVector2f::DotProduct(Desired, Back);
+				}
 				Move.Velocity = FMath::Lerp(Move.Velocity, Desired + Push * Speed * SeparationWeight, Blend).GetClampedToMaxSize(Speed * 1.2f);
 				if (WaitPlayer != INDEX_NONE)
 				{
