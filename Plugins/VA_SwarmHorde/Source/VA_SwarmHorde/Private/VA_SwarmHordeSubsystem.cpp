@@ -19,7 +19,6 @@
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
-#include "Replication/VA_SwarmListenHostFix.h"
 #include "Replication/VA_SwarmReplicatedAgent.h"
 #include "Replication/VA_SwarmReplicator.h"
 #include "UObject/Package.h"
@@ -73,14 +72,6 @@ void UVA_SwarmHordeSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Collection.InitializeDependency<UVA_FlowFieldSubsystem>();
 }
 
-void UVA_SwarmHordeSubsystem::PostInitialize()
-{
-	Super::PostInitialize();
-
-	// UMassEntitySubsystem::PostInitialize builds the Mass observers in this same pass, filtered by this net mode
-	bObserversBuiltAsStandalone = GetWorld()->GetNetMode() == NM_Standalone;
-}
-
 void UVA_SwarmHordeSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
@@ -128,10 +119,6 @@ void UVA_SwarmHordeSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			const int32 FlowCells = FMath::CeilToInt32(Settings.ArenaSize / Settings.FlowCellSize);
 			S.FlowField->Bake(FVector(S.ArenaMin.X, S.ArenaMin.Y, S.FloorZ), Settings.FlowCellSize, FlowCells, FlowCells);
 			S.Spawner.Init(S.FlowField->GetGrid(), Settings.SpawnSeed);
-		}
-		if (bObserversBuiltAsStandalone && InWorld.GetNetMode() == NM_ListenServer)
-		{
-			VA_SwarmListenHostFix::Apply(InWorld, *this);
 		}
 	}
 
@@ -284,14 +271,17 @@ void UVA_SwarmHordeSubsystem::FlushKills()
 	UMassReplicationSubsystem* Replication = World->GetSubsystem<UMassReplicationSubsystem>();
 	const TArray<FMassClientHandle> NoClients;
 	const TArray<FMassClientHandle>& Clients = Replication ? Replication->GetClientReplicationHandles() : NoClients;
+	// The handle list keeps an invalid entry where a client left
 	for (const FMassClientHandle& Client : Clients)
 	{
-		if (S.DeathBatches.Num() <= Client.GetIndex())
+		if (Replication->IsValidClientHandle(Client) && S.DeathBatches.Num() <= Client.GetIndex())
 		{
 			S.DeathBatches.SetNum(Client.GetIndex() + 1);
 		}
 	}
 
+	const FMassBubbleInfoClassHandle BubbleClass =
+		Replication ? Replication->GetBubbleInfoClassHandle(AVA_SwarmClientBubbleInfo::StaticClass()) : FMassBubbleInfoClassHandle();
 	const float Now = World->GetTimeSeconds();
 	S.KillEntities.Reset();
 	for (const FVA_SwarmKill& Kill : S.PendingKills)
@@ -322,13 +312,20 @@ void UVA_SwarmHordeSubsystem::FlushKills()
 		S.Corpses.AddRecord(Record, Now);
 		S.Corpses.AddRemoval(Kill.NetId, Position, Now);
 
+		// The fodder leaves every bubble that holds it. The replication processor set the handles for the client it last saw at each index.
+		const FVA_SwarmReplicationFragment* Replicated = EntityManager.GetFragmentDataPtr<FVA_SwarmReplicationFragment>(Kill.Entity);
 		for (const FMassClientHandle& Client : Clients)
 		{
-			const FMassClientReplicationInfo* Info = Replication->GetClientReplicationInfo(Client);
-			const FMassReplicatedAgentData* Agent = Info ? Info->AgentsData.Find(Kill.Entity) : nullptr;
-			if (Agent && Agent->Handle.IsValid())
+			const int32 Slot = Client.GetIndex();
+			if (!Replicated || !Replication->IsValidClientHandle(Client) || Slot >= VA_SwarmReplication::MaxClients || !(S.ReplicationClients[Slot] == Client)
+				|| !Replicated->Handles[Slot].IsValid())
 			{
-				S.DeathBatches[Client.GetIndex()].Add(Record);
+				continue;
+			}
+			if (AVA_SwarmClientBubbleInfo* Bubble = Replication->GetTypedClientBubble<AVA_SwarmClientBubbleInfo>(BubbleClass, Client))
+			{
+				Bubble->RemoveAgent(Replicated->Handles[Slot]);
+				S.DeathBatches[Slot].Add(Record);
 			}
 		}
 		S.KillEntities.Add(Kill.Entity);
@@ -340,9 +337,12 @@ void UVA_SwarmHordeSubsystem::FlushKills()
 	{
 		return;
 	}
-	const FMassBubbleInfoClassHandle BubbleClass = Replication->GetBubbleInfoClassHandle(AVA_SwarmClientBubbleInfo::StaticClass());
 	for (const FMassClientHandle& Client : Clients)
 	{
+		if (!Replication->IsValidClientHandle(Client))
+		{
+			continue;
+		}
 		TArray<FVA_SwarmDeathRecord>& Batch = S.DeathBatches[Client.GetIndex()];
 		if (Batch.IsEmpty())
 		{

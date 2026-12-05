@@ -28,7 +28,6 @@ class VA_SWARMHORDE_API UVA_SwarmHordeSubsystem : public UTickableWorldSubsystem
 public:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
-	virtual void PostInitialize() override;
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;
@@ -118,7 +117,4 @@ private:
 	FDelegateHandle TickStartHandle;
 	bool bHost = false;
 	bool bBegun = false;
-
-	// True when Mass built its observers while the world still reported standalone
-	bool bObserversBuiltAsStandalone = false;
 };

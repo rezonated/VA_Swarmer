@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "MassEntityTemplate.h"
 #include "MassEntityTypes.h"
+#include "MassReplicationTypes.h"
 #include "VA_SwarmCorpses.h"
 #include "VA_SwarmHistory.h"
 #include "VA_SwarmHordeTypes.h"
@@ -95,6 +96,10 @@ struct FVA_SwarmHordeState
 	TMap<uint32, FMassEntityHandle> NetIdToEntity;
 	TArray<FMassEntityHandle> KillEntities;
 	TArray<TArray<FVA_SwarmDeathRecord>> DeathBatches;
+
+	// Host. The client the replication processor last saw at each client handle index. FVA_SwarmReplicationFragment handles at that index
+	// belong to its bubble.
+	FMassClientHandle ReplicationClients[VA_SwarmHorde::MaxPlayers];
 
 	// Render feed arrays, reused every frame
 	TArray<FVector3f> FeedPositions;

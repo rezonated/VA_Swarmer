@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "MassClientBubbleHandler.h"
 #include "MassClientBubbleInfoBase.h"
+#include "MassEntityTypes.h"
 #include "MassReplicationTypes.h"
 #include "VA_SwarmHordeTypes.h"
 #include "VA_SwarmReplicatedAgent.generated.h"
@@ -37,6 +38,42 @@ struct VA_SWARMHORDE_API FVA_SwarmReplicatedAgent : public FReplicatedAgentBase
 	FVector2f GetPosition() const;
 	float GetYawDegrees() const;
 	EVA_SwarmFodderState GetState() const { return static_cast<EVA_SwarmFodderState>(State); }
+
+	// True when the packed fields match. The network and template IDs are not compared.
+	bool HasSameFields(const FVA_SwarmReplicatedAgent& Other) const
+	{
+		return X == Other.X && Y == Other.Y && Yaw == Other.Yaw && State == Other.State && Health == Other.Health;
+	}
+};
+
+namespace VA_SwarmReplication
+{
+	// Client handle indexes below this get fodder. The handle manager reuses freed indexes, so they stay below the client count.
+	inline constexpr int32 MaxClients = VA_SwarmHorde::MaxPlayers;
+
+	// The update interval of each distance band from a client's pawn, in seconds, and the outer distances of the near and middle bands squared
+	struct FBands
+	{
+		float NearSquared = 0.f;
+		float MiddleSquared = 0.f;
+		double NearInterval = 0.0;
+		double MiddleInterval = 0.0;
+		double FarInterval = 0.0;
+	};
+
+	// True when a client that last got Sent at LastSendTime should get Current: at once when the state changed, otherwise when the interval of
+	// the fodder's band has passed and a packed field changed. Comparing with what was last sent lets slow movement add up until it shows.
+	bool NeedsSend(const FVA_SwarmReplicatedAgent& Sent, double LastSendTime, const FVA_SwarmReplicatedAgent& Current, double Now, float DistanceSquared,
+		const FBands& Bands);
+} // namespace VA_SwarmReplication
+
+// Host. The fodder's agent handle in each client's bubble, by client handle index. Invalid until that client adds the fodder.
+USTRUCT()
+struct FVA_SwarmReplicationFragment : public FMassFragment
+{
+	GENERATED_BODY()
+
+	FMassReplicatedAgentHandle Handles[VA_SwarmReplication::MaxClients];
 };
 
 USTRUCT()

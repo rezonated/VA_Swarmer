@@ -45,6 +45,39 @@ bool FVA_SwarmNetSamplesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// A client gets a fodder again at once when its state changes, otherwise when its band's interval has passed and a packed field changed
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVA_SwarmNeedsSendTest, "VA_Swarm.Horde.Payload.NeedsSend", VA_SwarmHordeTests::TestFlags)
+
+bool FVA_SwarmNeedsSendTest::RunTest(const FString& Parameters)
+{
+	VA_SwarmReplication::FBands Bands;
+	Bands.NearSquared = FMath::Square(1500.f);
+	Bands.MiddleSquared = FMath::Square(3000.f);
+	Bands.NearInterval = 0.05;
+	Bands.MiddleInterval = 0.2;
+	Bands.FarInterval = 0.5;
+	const float Near = FMath::Square(1000.f);
+	const float Middle = FMath::Square(2000.f);
+	const float Far = FMath::Square(5000.f);
+
+	FVA_SwarmReplicatedAgent Sent;
+	Sent.Pack(FVector2f(0.f, 0.f), 0.f, EVA_SwarmFodderState::Move, 255);
+	FVA_SwarmReplicatedAgent Moved = Sent;
+	Moved.Pack(FVector2f(100.f, 0.f), 0.f, EVA_SwarmFodderState::Move, 255);
+	FVA_SwarmReplicatedAgent Attacking = Sent;
+	Attacking.Pack(FVector2f(0.f, 0.f), 0.f, EVA_SwarmFodderState::Windup, 255);
+
+	TestFalse(TEXT("near, before its interval"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Moved, 1.04, Near, Bands));
+	TestTrue(TEXT("near, after its interval"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Moved, 1.06, Near, Bands));
+	TestFalse(TEXT("middle, after the near interval"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Moved, 1.1, Middle, Bands));
+	TestTrue(TEXT("middle, after its interval"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Moved, 1.21, Middle, Bands));
+	TestFalse(TEXT("far, after the middle interval"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Moved, 1.3, Far, Bands));
+	TestTrue(TEXT("far, after its interval"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Moved, 1.51, Far, Bands));
+	TestFalse(TEXT("unchanged, interval passed"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Sent, 2.0, Near, Bands));
+	TestTrue(TEXT("state change goes at once"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Attacking, 1.001, Far, Bands));
+	return true;
+}
+
 #if UE_REPLICATION_COMPILE_SERVER_CODE
 // A removal moves the last agent into the freed slot under the next shared ID
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVA_SwarmRenumberTest, "VA_Swarm.Horde.Payload.RemoveRenumbersMovedAgent", VA_SwarmHordeTests::TestFlags)

@@ -47,6 +47,25 @@ float FVA_SwarmReplicatedAgent::GetYawDegrees() const
 	return static_cast<float>(VA_SwarmQuantize::UnpackAngle(Yaw));
 }
 
+bool VA_SwarmReplication::NeedsSend(const FVA_SwarmReplicatedAgent& Sent, const double LastSendTime, const FVA_SwarmReplicatedAgent& Current, const double Now,
+	const float DistanceSquared, const FBands& Bands)
+{
+	if (Current.State != Sent.State)
+	{
+		return true;
+	}
+	double Interval = Bands.FarInterval;
+	if (DistanceSquared < Bands.NearSquared)
+	{
+		Interval = Bands.NearInterval;
+	}
+	else if (DistanceSquared < Bands.MiddleSquared)
+	{
+		Interval = Bands.MiddleInterval;
+	}
+	return Now - LastSendTime >= Interval && !Current.HasSameFields(Sent);
+}
+
 #if UE_REPLICATION_COMPILE_CLIENT_CODE
 namespace VA_SwarmReplication
 {

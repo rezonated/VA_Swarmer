@@ -6,6 +6,7 @@
 #include "MassCommonFragments.h"
 #include "MassEntityTemplateRegistry.h"
 #include "MassNetworkFragments.h"
+#include "Replication/VA_SwarmReplicatedAgent.h"
 #include "VA_SwarmBarTypes.h"
 #include "VA_SwarmHordeTypes.h"
 
@@ -27,6 +28,7 @@ void UVA_SwarmFodderTrait::BuildTemplate(FMassEntityTemplateBuildContext& BuildC
 		BuildContext.AddFragment<FVA_SwarmBrainFragment>();
 		BuildContext.AddFragment<FVA_SwarmFacingFragment>();
 		BuildContext.AddFragment<FVA_SwarmHealthFragment>();
+		BuildContext.AddFragment<FVA_SwarmReplicationFragment>();
 		if (World.IsNetMode(NM_Standalone))
 		{
 			// UMassReplicationTrait adds no network id in standalone, and the horde names every fodder by its id
