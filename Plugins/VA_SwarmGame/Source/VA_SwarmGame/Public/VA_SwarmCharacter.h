@@ -8,6 +8,7 @@
 #include "VA_SwarmBarSource.h"
 #include "VA_SwarmCharacter.generated.h"
 
+class UAnimMontage;
 class UCameraComponent;
 class UNiagaraComponent;
 class USpringArmComponent;
@@ -43,6 +44,9 @@ public:
 	void Die();
 
 	virtual void Tick(float DeltaSeconds) override;
+
+	// Dash montage for a direction index from UVA_SwarmAbility_Dash::DirectionIndex, or null when DashMontages has none for it
+	UAnimMontage* GetDashMontage(int32 Index) const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -85,6 +89,10 @@ private:
 	void OnAnyTraceHit(UVA_TracerComponent& HitTracer, const FVA_TraceHit& Hit);
 	void SetBarRegistered(bool bRegistered);
 	void UpdateTrails();
+
+	// DashMontages from the settings, loaded at BeginPlay so a dash does not load them on any machine
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UAnimMontage>> DashMontages;
 
 	FDelegateHandle TraceHitHandle;
 	bool bBarRegistered = false;

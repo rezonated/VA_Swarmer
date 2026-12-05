@@ -5,6 +5,7 @@
 #include "AbilitySystemComponent.h"
 #include "ActorComponents/VA_ComboComponent.h"
 #include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -160,6 +161,11 @@ void AVA_SwarmCharacter::BeginPlay()
 	TraceHitHandle = UVA_TracerComponent::OnAnyHit.AddUObject(this, &AVA_SwarmCharacter::OnAnyTraceHit);
 	SetBarRegistered(true);
 
+	for (const TSoftObjectPtr<UAnimMontage>& Montage : UVA_SwarmGameSettings::Get().DashMontages)
+	{
+		DashMontages.Add(Montage.LoadSynchronous());
+	}
+
 	UNiagaraSystem* Trail = GetNetMode() != NM_DedicatedServer ? UVA_SwarmGameSettings::Get().TrailSystem.LoadSynchronous() : nullptr;
 	if (Trail)
 	{
@@ -167,6 +173,11 @@ void AVA_SwarmCharacter::BeginPlay()
 		SetTrailLook(*SwordTrail, *Trail, BladeLength, SwordTrailSeconds, SwordTrailColor);
 		SetTrailLook(*DashTrail, *Trail, DashTrailWidth, DashTrailSeconds, DashTrailColor);
 	}
+}
+
+UAnimMontage* AVA_SwarmCharacter::GetDashMontage(int32 Index) const
+{
+	return DashMontages.IsValidIndex(Index) ? DashMontages[Index].Get() : nullptr;
 }
 
 void AVA_SwarmCharacter::Tick(float DeltaSeconds)

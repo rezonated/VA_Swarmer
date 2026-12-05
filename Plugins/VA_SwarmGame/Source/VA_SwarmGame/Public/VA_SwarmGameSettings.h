@@ -8,6 +8,7 @@
 
 class AVA_SwarmCharacter;
 class AVA_SwarmElite;
+class UAnimMontage;
 class UMaterialInterface;
 class UNiagaraSystem;
 class UInputAction;
@@ -54,6 +55,10 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Dash")
 	float DashInvulnerableSeconds = 0.3f;
+
+	// Dash montages by direction from the facing: forward first, then clockwise in 45 degree steps (F, FR, R, BR, B, BL, L, FL)
+	UPROPERTY(Config, EditAnywhere, Category = "Dash")
+	TArray<TSoftObjectPtr<UAnimMontage>> DashMontages;
 
 	// Percent of the killer's max health
 	UPROPERTY(Config, EditAnywhere, Category = "Heals")

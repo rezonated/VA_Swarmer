@@ -3,10 +3,13 @@
 #include "GAS/VA_SwarmAbility_Dash.h"
 
 #include "Abilities/Tasks/AbilityTask_ApplyRootMotionConstantForce.h"
+#include "AbilitySystemComponent.h"
+#include "Animation/AnimMontage.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GAS/VA_SwarmEffects.h"
 #include "VA_SwarmGameSettings.h"
+#include "VA_SwarmCharacter.h"
 #include "VA_SwarmGameTags.h"
 #include "VA_SwarmTags.h"
 
@@ -19,6 +22,11 @@ UVA_SwarmAbility_Dash::UVA_SwarmAbility_Dash()
 	SetAssetTags(FGameplayTagContainer(VA_SwarmGameTags::Ability_Dash));
 	ActivationBlockedTags.AddTag(VA_SwarmTags::State_Dead);
 	CooldownTags.AddTag(VA_SwarmGameTags::Cooldown_Dash);
+}
+
+int32 UVA_SwarmAbility_Dash::DirectionIndex(double RelativeYawDegrees)
+{
+	return (FMath::RoundToInt(RelativeYawDegrees / 45.0) % 8 + 8) % 8;
 }
 
 const FGameplayTagContainer* UVA_SwarmAbility_Dash::GetCooldownTags() const
@@ -61,6 +69,16 @@ void UVA_SwarmAbility_Dash::ActivateAbility(const FGameplayAbilitySpecHandle Han
 		FVector::ZeroVector, Movement->MaxWalkSpeed, /*bEnableGravity*/ true);
 	Task->OnFinish.AddDynamic(this, &UVA_SwarmAbility_Dash::OnDashFinished);
 	Task->ReadyForActivation();
+
+	const AVA_SwarmCharacter* SwarmCharacter = Cast<AVA_SwarmCharacter>(Character);
+	const double RelativeYaw = FRotator::NormalizeAxis(Direction.Rotation().Yaw - Character->GetActorRotation().Yaw);
+	if (UAnimMontage* Montage = SwarmCharacter ? SwarmCharacter->GetDashMontage(DirectionIndex(RelativeYaw)) : nullptr)
+	{
+		// The montage starts blending out when the dodge has covered most of its distance (make_dash_montages.py). Playing it at this
+		// rate puts that point at the end of the dash. The montage keeps playing after the ability ends.
+		const float TravelSeconds = Montage->GetPlayLength() - FMath::Max(Montage->BlendOutTriggerTime, 0.f);
+		GetAbilitySystemComponentFromActorInfo()->PlayMontage(this, ActivationInfo, Montage, TravelSeconds / Seconds);
+	}
 
 	const FGameplayEffectSpecHandle Spec = MakeOutgoingGameplayEffectSpec(UVA_SwarmEffect_GrantTags::StaticClass());
 	if (Spec.IsValid())
