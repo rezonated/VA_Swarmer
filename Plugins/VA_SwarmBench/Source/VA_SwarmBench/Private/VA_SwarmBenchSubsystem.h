@@ -30,7 +30,7 @@ class UVA_SwarmAutopilotComponent;
 // Host: -SwarmExec="<command>,<command>" runs console commands once the arena has fodder, in the format of -ExecCmds, which Shipping builds ignore.
 //
 // Any machine: -SwarmAutopilot=<seed> drives the local player (UVA_SwarmAutopilotComponent), -SwarmAutopilotRadius=<cm> sets its range, and
-// -SwarmAutopilotHold=<s> makes it stand that long at each waypoint.
+// -SwarmAutopilotHold=<s> makes it stand that long at each waypoint. VA.Swarm.Autopilot turns it on or off in a running game.
 UCLASS()
 class UVA_SwarmBenchSubsystem : public UGameInstanceSubsystem
 {
@@ -42,6 +42,10 @@ public:
 
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
+
+	/** Adds the autopilot to the local player now and after each map change, or removes it */
+	void SetAutopilot(bool bEnable);
+	bool IsAutopilotOn() const { return bAutopilot; }
 
 	/** Host: one second of a client's frames */
 	void ReceiveClientReport(const APlayerController* Controller, const FVA_SwarmFrameReport& Report);

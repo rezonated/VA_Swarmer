@@ -36,6 +36,19 @@ namespace VA_SwarmBench
 	constexpr float MaxSlowShare = 0.05f;
 	constexpr double RampFillSeconds = 60.0;
 	constexpr double UploadShare = 0.8;
+
+	// Shipping builds have no console. There, -SwarmAutopilot=<seed> starts the autopilot, and a host can run this command with -SwarmExec.
+	FAutoConsoleCommandWithWorldAndArgs AutopilotCommand(TEXT("VA.Swarm.Autopilot"),
+		TEXT("Turns the autopilot for the local player on (1) or off (0). With no argument it switches it."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda(
+			[](const TArray<FString>& Args, UWorld* World)
+			{
+				UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
+				if (UVA_SwarmBenchSubsystem* Bench = GameInstance ? GameInstance->GetSubsystem<UVA_SwarmBenchSubsystem>() : nullptr)
+				{
+					Bench->SetAutopilot(Args.IsEmpty() ? !Bench->IsAutopilotOn() : FCString::Atoi(*Args[0]) != 0);
+				}
+			}));
 } // namespace VA_SwarmBench
 
 void UVA_SwarmBenchSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -159,6 +172,24 @@ void UVA_SwarmBenchSubsystem::ReceiveClientReport(const APlayerController* Contr
 			bReportPending[Index] = true;
 		}
 	}
+}
+
+void UVA_SwarmBenchSubsystem::SetAutopilot(bool bEnable)
+{
+	bAutopilot = bEnable;
+	if (bEnable && !TickHandle.IsValid())
+	{
+		TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UVA_SwarmBenchSubsystem::Tick));
+	}
+	if (!bEnable && Autopilot.IsValid())
+	{
+		Autopilot->DestroyComponent();
+	}
+	if (!bEnable)
+	{
+		Autopilot.Reset();
+	}
+	UE_LOG(LogVA_SwarmBench, Display, TEXT("Autopilot %s"), bEnable ? TEXT("on") : TEXT("off"));
 }
 
 void UVA_SwarmBenchSubsystem::EnsureAutopilot(UWorld& World)
