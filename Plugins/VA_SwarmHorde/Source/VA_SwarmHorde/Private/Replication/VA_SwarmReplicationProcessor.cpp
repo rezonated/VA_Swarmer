@@ -18,7 +18,7 @@
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(VA_SwarmReplicationProcessor)
 
-DEFINE_LOG_CATEGORY_STATIC(LogVA_SwarmReplication, Log, All);
+DEFINE_LOG_CATEGORY_STATIC(LogVA_SwarmReplicationProcessor, Log, All);
 
 UVA_SwarmReplicationProcessor::UVA_SwarmReplicationProcessor() : EntityQuery(*this)
 {
@@ -73,7 +73,8 @@ void UVA_SwarmReplicationProcessor::Execute(FMassEntityManager& EntityManager, F
 		const int32 Slot = Client.GetIndex();
 		if (Slot >= MaxClients)
 		{
-			UE_CLOG(!bWarnedSlots, LogVA_SwarmReplication, Warning, TEXT("Client handle index %d is past %d slots and gets no fodder"), Slot, MaxClients);
+			UE_CLOG(
+				!bWarnedSlots, LogVA_SwarmReplicationProcessor, Warning, TEXT("Client handle index %d is past %d slots and gets no fodder"), Slot, MaxClients);
 			bWarnedSlots = true;
 			continue;
 		}
