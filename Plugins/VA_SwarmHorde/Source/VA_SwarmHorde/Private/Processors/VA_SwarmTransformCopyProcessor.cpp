@@ -37,8 +37,18 @@ void UVA_SwarmTransformCopyProcessor::Execute(FMassEntityManager& EntityManager,
 	}
 	FVA_SwarmHordeState& S = Horde->GetState();
 	const FVA_SwarmHordeState& Shared = S;
+	FVector2f ActivePlayers[VA_SwarmHorde::MaxPlayers];
+	int32 NumActive = 0;
+	for (int32 Player = 0; Player < VA_SwarmHorde::MaxPlayers; ++Player)
+	{
+		if (S.Rings.IsPlayerActive(Player))
+		{
+			ActivePlayers[NumActive++] = S.PlayerPositions[Player];
+		}
+	}
+	const TConstArrayView<FVector2f> Players(ActivePlayers, NumActive);
 	EntityQuery.ParallelForEachEntityChunk(Context,
-		[&Shared](FMassExecutionContext& Chunk)
+		[&Shared, Players](FMassExecutionContext& Chunk)
 		{
 			const TConstArrayView<FVA_SwarmMoveFragment> Moves = Chunk.GetFragmentView<FVA_SwarmMoveFragment>();
 			const TConstArrayView<FVA_SwarmBrainFragment> Brains = Chunk.GetFragmentView<FVA_SwarmBrainFragment>();
@@ -49,25 +59,42 @@ void UVA_SwarmTransformCopyProcessor::Execute(FMassEntityManager& EntityManager,
 				const FVA_SwarmMoveFragment& Move = Moves[It];
 				const FVA_SwarmBrainFragment& Brain = Brains[It];
 				float& Yaw = Facings[It].Yaw;
-				// A fodder holding a ring slot faces its player and strafes to the slot. Without a slot it faces its walk direction.
-				const bool bHoldsSlot = Brain.Slot != VA_SwarmHorde::NoSlot;
-				if (Brain.State == EVA_SwarmFodderState::Move && !bHoldsSlot)
+				// A fodder holding a ring slot faces its player. Without a slot it faces the nearest active player. The jog clips show its walk
+				// direction relative to that. With no player it faces its walk direction. Windup and attack keep the yaw for the arc check.
+				bool bHasTarget = false;
+				FVector2f TargetPosition = FVector2f::ZeroVector;
+				if (Brain.TargetPlayer != VA_SwarmHorde::NoPlayer)
 				{
-					// Faster than 20 cm/s
-					if (Move.Velocity.SizeSquared() > 400.f)
+					bHasTarget =
+						Brain.State == EVA_SwarmFodderState::Move || Brain.State == EVA_SwarmFodderState::Wait || Brain.State == EVA_SwarmFodderState::Recover;
+					TargetPosition = Shared.PlayerPositions[Brain.TargetPlayer];
+				}
+				else if (Brain.State == EVA_SwarmFodderState::Move)
+				{
+					float NearestSquared = MAX_flt;
+					for (const FVector2f& Player : Players)
 					{
-						Yaw = FMath::RadiansToDegrees(FMath::Atan2(Move.Velocity.Y, Move.Velocity.X));
+						const float DistanceSquared = FVector2f::DistSquared(Player, Move.Position);
+						if (DistanceSquared < NearestSquared)
+						{
+							NearestSquared = DistanceSquared;
+							TargetPosition = Player;
+							bHasTarget = true;
+						}
 					}
 				}
-				else if ((Brain.State == EVA_SwarmFodderState::Move || Brain.State == EVA_SwarmFodderState::Wait
-							 || Brain.State == EVA_SwarmFodderState::Recover)
-						 && Brain.TargetPlayer != VA_SwarmHorde::NoPlayer)
+				if (bHasTarget)
 				{
-					const FVector2f ToPlayer = Shared.PlayerPositions[Brain.TargetPlayer] - Move.Position;
+					const FVector2f ToPlayer = TargetPosition - Move.Position;
 					if (ToPlayer.SizeSquared() > 1.f)
 					{
 						Yaw = FMath::RadiansToDegrees(FMath::Atan2(ToPlayer.Y, ToPlayer.X));
 					}
+				}
+				else if (Brain.State == EVA_SwarmFodderState::Move && Move.Velocity.SizeSquared() > 400.f)
+				{
+					// Faster than 20 cm/s
+					Yaw = FMath::RadiansToDegrees(FMath::Atan2(Move.Velocity.Y, Move.Velocity.X));
 				}
 
 				FTransform& Transform = Transforms[It].GetMutableTransform();
