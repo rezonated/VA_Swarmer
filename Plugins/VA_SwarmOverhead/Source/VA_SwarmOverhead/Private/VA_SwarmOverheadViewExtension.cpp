@@ -137,6 +137,7 @@ FScreenPassTexture FVA_OverheadViewExtension::Draw_RenderThread(FRDGBuilder& Gra
 		return Inputs.ReturnUntouchedSceneColorForPostProcessing(GraphBuilder);
 	}
 
+	RDG_EVENT_SCOPE_STAT(GraphBuilder, VA_OverheadBars, "VA_OverheadBars");
 	const FScreenPassTexture SceneColor = FScreenPassTexture::CopyFromSlice(GraphBuilder, Inputs.GetInput(EPostProcessMaterialInput::SceneColor));
 	FScreenPassRenderTarget Output = Inputs.OverrideOutput;
 	if (Output.IsValid())
@@ -150,7 +151,6 @@ FScreenPassTexture FVA_OverheadViewExtension::Draw_RenderThread(FRDGBuilder& Gra
 		Output = FScreenPassRenderTarget(SceneColor, ERenderTargetLoadAction::ELoad);
 	}
 
-	RDG_EVENT_SCOPE_STAT(GraphBuilder, VA_OverheadBars, "VA_OverheadBars");
 	FVA_OverheadPassParameters* PassParameters = GraphBuilder.AllocParameters<FVA_OverheadPassParameters>();
 	FillParameters(PassParameters->Shader, View, Output.ViewRect, Styles);
 	PassParameters->RenderTargets[0] = Output.GetRenderTargetBinding();

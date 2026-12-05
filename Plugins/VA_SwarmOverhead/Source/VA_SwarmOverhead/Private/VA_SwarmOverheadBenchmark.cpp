@@ -528,6 +528,124 @@ namespace VA_SwarmOverheadBenchmark
 				UE_LOG(LogTemp, Display, TEXT("VAMOFTBENCH start: %d steps"), static_cast<int32>(UE_ARRAY_COUNT(TextSteps)));
 				FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&TickText), 0.f);
 			}));
+	// Spike S5: 2,000 bars on the crowd layout and 1,000 live damage numbers on the text layout, at the same time, for a GPU stat capture. It uses
+	// the crowd and text state above, so it does not run with those benchmarks.
+	constexpr int32 S5Bars = 2000;
+	constexpr int32 S5Numbers = 1000;
+	constexpr float S5WarmupSeconds = 3.f;
+	constexpr double S5SettleSeconds = 3.0;
+	constexpr double S5MeasureSeconds = 10.0;
+
+	struct FS5Run
+	{
+		bool bActive = false;
+		bool bMeasuring = false;
+		bool bExiting = false;
+		TWeakObjectPtr<UWorld> SpawnWorld;
+		double PhaseStart = 0.0;
+		int64 Frames = 0;
+		double Seconds = 0.0;
+		double BarSum = 0.0;
+		double NumberSum = 0.0;
+		int32 SavedMaxBars = 0;
+		FExit Exit;
+	};
+
+	FS5Run GS5;
+
+	bool TickS5(float DeltaSeconds)
+	{
+		if (GS5.bExiting)
+		{
+			const bool bKeepTicking = GS5.Exit.Tick();
+			GS5.bActive = bKeepTicking;
+			return bKeepTicking;
+		}
+		UWorld* World = FindGameWorld();
+		UVA_SwarmOverheadSubsystem* Overhead = World ? World->GetSubsystem<UVA_SwarmOverheadSubsystem>() : nullptr;
+		if (!Overhead || World->GetTimeSeconds() < S5WarmupSeconds)
+		{
+			// A host loads the lobby, then travels to the arena
+			return true;
+		}
+		const double Now = FPlatformTime::Seconds();
+		if (GS5.SpawnWorld.Get() != World)
+		{
+			GCrowd.Entities.Reset();
+			if (!SpawnCrowd(*World, S5Bars))
+			{
+				return true;
+			}
+			GS5.SpawnWorld = World;
+			GS5.bMeasuring = false;
+			GS5.PhaseStart = Now;
+		}
+
+		FVector ViewLocation;
+		FRotator ViewRotation;
+		World->GetFirstPlayerController()->GetPlayerViewPoint(ViewLocation, ViewRotation);
+		GText.SpawnCarry += static_cast<double>(S5Numbers) / TextLifetime * DeltaSeconds;
+		const int32 SpawnCount = FMath::FloorToInt(GText.SpawnCarry);
+		GText.SpawnCarry -= SpawnCount;
+		for (int32 Index = 0; Index < SpawnCount; ++Index)
+		{
+			SpawnText(*Overhead, ViewLocation, ViewRotation);
+		}
+
+		if (!GS5.bMeasuring)
+		{
+			if (Now - GS5.PhaseStart >= S5SettleSeconds)
+			{
+				GS5.bMeasuring = true;
+				GS5.PhaseStart = Now;
+				CSV_EVENT_GLOBAL(TEXT("VAS5 begin"));
+			}
+			return true;
+		}
+
+		++GS5.Frames;
+		GS5.Seconds += DeltaSeconds;
+		GS5.BarSum += Overhead->GetLastBarCount();
+		GS5.NumberSum += Overhead->GetLiveNumberCount();
+		if (Now - GS5.PhaseStart < S5MeasureSeconds)
+		{
+			return true;
+		}
+
+		CSV_EVENT_GLOBAL(TEXT("VAS5 end"));
+		const double Frames = FMath::Max<int64>(1, GS5.Frames);
+		UE_LOG(LogTemp, Display, TEXT("VAS5 frames=%lld frame=%.2f ms bars=%.0f numbers=%.0f"), GS5.Frames, GS5.Seconds / Frames * 1000.0, GS5.BarSum / Frames,
+			GS5.NumberSum / Frames);
+		FScreenshotRequest::RequestScreenshot(TEXT("VAOverheadS5.png"), true, false);
+		if (IConsoleVariable* MaxBars = MaxBarsVariable())
+		{
+			MaxBars->Set(GS5.SavedMaxBars, ECVF_SetByCode);
+		}
+		GS5.bExiting = true;
+		return true;
+	}
+
+	FAutoConsoleCommand CmdRunS5(TEXT("VA.Overhead.RunS5"),
+		TEXT("Spike S5: keeps 2000 bars and 1000 damage numbers on screen, measures for 10 s between the CSV events VAS5 begin and VAS5 end, logs ")
+			TEXT("a VAS5 line, writes a screenshot, closes the CSV capture and quits a standalone game. Not in Shipping builds."),
+		FConsoleCommandDelegate::CreateLambda(
+			[]()
+			{
+				if (GS5.bActive || GCrowd.bActive || GText.bActive)
+				{
+					return;
+				}
+				GS5 = FS5Run();
+				GS5.bActive = true;
+				IConsoleVariable* MaxBars = MaxBarsVariable();
+				GS5.SavedMaxBars = MaxBars ? MaxBars->GetInt() : 2048;
+				if (MaxBars)
+				{
+					MaxBars->Set(FMath::Max(GS5.SavedMaxBars, S5Bars), ECVF_SetByCode);
+				}
+				GText = FTextRun();
+				FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&TickS5), 0.f);
+			}));
 } // namespace VA_SwarmOverheadBenchmark
 
 #endif // !UE_BUILD_SHIPPING
