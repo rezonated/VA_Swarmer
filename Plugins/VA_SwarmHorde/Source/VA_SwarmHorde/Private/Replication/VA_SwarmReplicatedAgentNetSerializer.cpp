@@ -3,6 +3,7 @@
 #include "Replication/VA_SwarmReplicatedAgentNetSerializer.h"
 
 #include "Iris/ReplicationState/PropertyNetSerializerInfoRegistry.h"
+#include "Iris/Serialization/BitPacking.h"
 #include "Iris/Serialization/NetBitStreamReader.h"
 #include "Iris/Serialization/NetBitStreamUtil.h"
 #include "Iris/Serialization/NetBitStreamWriter.h"
@@ -38,6 +39,10 @@ namespace UE::Net
 
 		static void Serialize(FNetSerializationContext&, const FNetSerializeArgs& Args);
 		static void Deserialize(FNetSerializationContext&, const FNetDeserializeArgs& Args);
+
+		// Against the state the client acked: a bit for each unchanged field, and position and yaw as steps from it
+		static void SerializeDelta(FNetSerializationContext&, const FNetSerializeDeltaArgs& Args);
+		static void DeserializeDelta(FNetSerializationContext&, const FNetDeserializeDeltaArgs& Args);
 
 		static void Quantize(FNetSerializationContext&, const FNetQuantizeArgs& Args);
 		static void Dequantize(FNetSerializationContext&, const FNetDequantizeArgs& Args);
@@ -97,6 +102,68 @@ namespace UE::Net
 		Target.Health = static_cast<uint8>(Reader->ReadBits(8U));
 		// Four bits can hold indexes past the last strafe clip
 		Target.Clip = VA_SwarmClip::FromMoveIndex(static_cast<uint8>(FMath::Min(Reader->ReadBits(VA_SwarmAgentBits::Clip), VA_SwarmClip::NumMoveIndexes - 1U)));
+	}
+
+	namespace VA_SwarmAgentDelta
+	{
+		// Position steps in 2 cm units: none, up to 31, up to 255, else all 16 bits. Iris makes a new baseline at most every
+		// net.Iris.MinimumNumberOfFramesBetweenBaselines host frames, so a step covers that many frames of movement.
+		constexpr uint8 PositionBits[] = {0U, 6U, 9U};
+		// Yaw steps in 256ths of a turn, the short way round: none, up to 7, up to 31, else all 8 bits
+		constexpr uint8 YawBits[] = {0U, 4U, 6U};
+		constexpr uint32 TableSize = 3U;
+		static_assert(UE_ARRAY_COUNT(PositionBits) == TableSize && UE_ARRAY_COUNT(YawBits) == TableSize, "Iris needs 2^N - 1 table entries");
+
+		void WriteIfChanged(FNetBitStreamWriter* Writer, uint32 Value, uint32 Prev, uint32 BitCount)
+		{
+			if (Writer->WriteBool(Value != Prev))
+			{
+				Writer->WriteBits(Value, BitCount);
+			}
+		}
+
+		uint32 ReadIfChanged(FNetBitStreamReader* Reader, uint32 Prev, uint32 BitCount)
+		{
+			return Reader->ReadBool() ? Reader->ReadBits(BitCount) : Prev;
+		}
+	} // namespace VA_SwarmAgentDelta
+
+	void FVA_SwarmReplicatedAgentNetSerializer::SerializeDelta(FNetSerializationContext& Context, const FNetSerializeDeltaArgs& Args)
+	{
+		using namespace VA_SwarmAgentDelta;
+		const QuantizedType& Value = *reinterpret_cast<const QuantizedType*>(Args.Source);
+		const QuantizedType& Prev = *reinterpret_cast<const QuantizedType*>(Args.Prev);
+		FNetBitStreamWriter* Writer = Context.GetBitStreamWriter();
+		if (Writer->WriteBool(Value.NetID != Prev.NetID))
+		{
+			WritePackedUint32(Writer, Value.NetID);
+		}
+		SerializeUintDelta(*Writer, uint32(Value.X), uint32(Prev.X), PositionBits, TableSize, 16U);
+		SerializeUintDelta(*Writer, uint32(Value.Y), uint32(Prev.Y), PositionBits, TableSize, 16U);
+		SerializeUintDelta(*Writer, uint32(Value.Yaw), uint32(Prev.Yaw), YawBits, TableSize, 8U);
+		WriteIfChanged(Writer, Value.State, Prev.State, VA_SwarmAgentBits::State);
+		WriteIfChanged(Writer, Value.Health, Prev.Health, 8U);
+		WriteIfChanged(Writer, VA_SwarmClip::ToMoveIndex(Value.Clip), VA_SwarmClip::ToMoveIndex(Prev.Clip), VA_SwarmAgentBits::Clip);
+	}
+
+	void FVA_SwarmReplicatedAgentNetSerializer::DeserializeDelta(FNetSerializationContext& Context, const FNetDeserializeDeltaArgs& Args)
+	{
+		using namespace VA_SwarmAgentDelta;
+		const QuantizedType& Prev = *reinterpret_cast<const QuantizedType*>(Args.Prev);
+		QuantizedType& Target = *reinterpret_cast<QuantizedType*>(Args.Target);
+		FNetBitStreamReader* Reader = Context.GetBitStreamReader();
+		Target.NetID = Reader->ReadBool() ? ReadPackedUint32(Reader) : Prev.NetID;
+		uint32 Value = 0U;
+		DeserializeUintDelta(*Reader, Value, uint32(Prev.X), PositionBits, TableSize, 16U);
+		Target.X = static_cast<uint16>(Value);
+		DeserializeUintDelta(*Reader, Value, uint32(Prev.Y), PositionBits, TableSize, 16U);
+		Target.Y = static_cast<uint16>(Value);
+		DeserializeUintDelta(*Reader, Value, uint32(Prev.Yaw), YawBits, TableSize, 8U);
+		Target.Yaw = static_cast<uint8>(Value);
+		Target.State = static_cast<uint8>(FMath::Min(ReadIfChanged(Reader, Prev.State, VA_SwarmAgentBits::State), VA_SwarmAgentBits::MaxState));
+		Target.Health = static_cast<uint8>(ReadIfChanged(Reader, Prev.Health, 8U));
+		const uint32 MoveIndex = ReadIfChanged(Reader, VA_SwarmClip::ToMoveIndex(Prev.Clip), VA_SwarmAgentBits::Clip);
+		Target.Clip = VA_SwarmClip::FromMoveIndex(static_cast<uint8>(FMath::Min(MoveIndex, VA_SwarmClip::NumMoveIndexes - 1U)));
 	}
 
 	void FVA_SwarmReplicatedAgentNetSerializer::Quantize(FNetSerializationContext&, const FNetQuantizeArgs& Args)
