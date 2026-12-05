@@ -35,6 +35,9 @@ public:
 	virtual uint8 GetBarHealth() const override;
 	virtual uint8 GetBarStyle() const override;
 
+	// Health left and the maximum, for the local player only
+	virtual bool GetBarNumbers(uint32& OutCurrent, uint32& OutMax) const override;
+
 	// Host. Ragdolls the body on every machine and removes it after PlayerBodySeconds.
 	void Die();
 

@@ -27,6 +27,9 @@ namespace VA_SwarmOverheadDraw
 	constexpr uint32 BarPrimitives = 2;
 	constexpr uint32 NumberPrimitives = 12;
 
+	// A label draws up to 13 quads: six digits, the slash and six digits
+	constexpr uint32 LabelPrimitives = 26;
+
 	// Sizes in the style set are pixels for a view whose shorter side has this many
 	constexpr float ReferenceLines = 1080.f;
 
@@ -55,6 +58,32 @@ namespace VA_SwarmOverheadDraw
 			Out.NumberColor[Index] = Styles.NumberColor[Index];
 		}
 	}
+
+	// Copies one frame's instances into a dynamic vertex buffer, which grows to the next power of two when they do not fit
+	template <typename InstanceType>
+	int32 UploadInstances(FRHICommandListImmediate& RHICmdList, FBufferRHIRef& Buffer, int32& Capacity, const TArray<InstanceType>& Instances,
+		int32 MinCapacity, const TCHAR* Name)
+	{
+		const int32 Num = Instances.Num();
+		if (Num == 0)
+		{
+			return 0;
+		}
+		if (!Buffer.IsValid() || Capacity < Num)
+		{
+			Capacity = FMath::RoundUpToPowerOfTwo(FMath::Max(Num, MinCapacity));
+			const FRHIBufferCreateDesc Desc = FRHIBufferCreateDesc::CreateVertex<InstanceType>(Name, Capacity)
+												  .AddUsage(EBufferUsageFlags::Dynamic)
+												  .SetInitialState(ERHIAccess::VertexOrIndexBuffer)
+												  .SetInitActionNone();
+			Buffer = RHICmdList.CreateBuffer(Desc);
+		}
+		const uint32 Size = Num * sizeof(InstanceType);
+		void* Data = RHICmdList.LockBuffer(Buffer, 0, Size, RLM_WriteOnly);
+		FMemory::Memcpy(Data, Instances.GetData(), Size);
+		RHICmdList.UnlockBuffer(Buffer);
+		return Num;
+	}
 } // namespace VA_SwarmOverheadDraw
 
 FVA_OverheadViewExtension::FVA_OverheadViewExtension(const FAutoRegister& AutoRegister, UWorld* InWorld) : FWorldSceneViewExtension(AutoRegister, InWorld) {}
@@ -77,23 +106,8 @@ void FVA_OverheadViewExtension::Upload_RenderThread(FRHICommandListImmediate& RH
 		bHasStyles = true;
 	}
 
-	NumBars = Frame.Bars.Num();
-	if (NumBars > 0)
-	{
-		if (!BarBuffer.IsValid() || BarCapacity < NumBars)
-		{
-			BarCapacity = FMath::RoundUpToPowerOfTwo(FMath::Max(NumBars, 256));
-			const FRHIBufferCreateDesc Desc = FRHIBufferCreateDesc::CreateVertex<FVA_OverheadBarInstance>(TEXT("VA_OverheadBars"), BarCapacity)
-												  .AddUsage(EBufferUsageFlags::Dynamic)
-												  .SetInitialState(ERHIAccess::VertexOrIndexBuffer)
-												  .SetInitActionNone();
-			BarBuffer = RHICmdList.CreateBuffer(Desc);
-		}
-		const uint32 Size = NumBars * sizeof(FVA_OverheadBarInstance);
-		void* Data = RHICmdList.LockBuffer(BarBuffer, 0, Size, RLM_WriteOnly);
-		FMemory::Memcpy(Data, Frame.Bars.GetData(), Size);
-		RHICmdList.UnlockBuffer(BarBuffer);
-	}
+	NumBars = VA_SwarmOverheadDraw::UploadInstances(RHICmdList, BarBuffer, BarCapacity, Frame.Bars, 256, TEXT("VA_OverheadBars"));
+	NumLabels = VA_SwarmOverheadDraw::UploadInstances(RHICmdList, LabelBuffer, LabelCapacity, Frame.Labels, 4, TEXT("VA_OverheadLabels"));
 
 	if (!NumberBuffer.IsValid())
 	{
@@ -132,7 +146,7 @@ void FVA_OverheadViewExtension::SubscribeToPostProcessingPass(
 FScreenPassTexture FVA_OverheadViewExtension::Draw_RenderThread(FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessMaterialInputs& Inputs)
 {
 	using namespace VA_SwarmOverheadDraw;
-	if (!bHasStyles || (NumBars == 0 && NumLiveRanges == 0))
+	if (!bHasStyles || (NumBars == 0 && NumLabels == 0 && NumLiveRanges == 0))
 	{
 		return Inputs.ReturnUntouchedSceneColorForPostProcessing(GraphBuilder);
 	}
@@ -160,6 +174,7 @@ FScreenPassTexture FVA_OverheadViewExtension::Draw_RenderThread(FRDGBuilder& Gra
 	TShaderMapRef<FVA_OverheadBarsPS> BarsPS(ShaderMap);
 	TShaderMapRef<FVA_OverheadDigitsVS> DigitsVS(ShaderMap);
 	TShaderMapRef<FVA_OverheadDigitsPS> DigitsPS(ShaderMap);
+	TShaderMapRef<FVA_OverheadLabelsVS> LabelsVS(ShaderMap);
 
 	FVA_SwarmOverheadNumberRing::FRange Ranges[2];
 	for (int32 RangeIndex = 0; RangeIndex < NumLiveRanges; ++RangeIndex)
@@ -167,8 +182,8 @@ FScreenPassTexture FVA_OverheadViewExtension::Draw_RenderThread(FRDGBuilder& Gra
 		Ranges[RangeIndex] = LiveRanges[RangeIndex];
 	}
 	GraphBuilder.AddPass(RDG_EVENT_NAME("VA_Overhead %d bars", NumBars), PassParameters, ERDGPassFlags::Raster,
-		[PassParameters, BarsVS, BarsPS, DigitsVS, DigitsPS, ViewRect = Output.ViewRect, BarBuffer = BarBuffer, NumBars = NumBars, NumberBuffer = NumberBuffer,
-			Ranges, NumRanges = NumLiveRanges](FRHICommandList& RHICmdList)
+		[PassParameters, BarsVS, BarsPS, DigitsVS, DigitsPS, LabelsVS, ViewRect = Output.ViewRect, BarBuffer = BarBuffer, NumBars = NumBars,
+			LabelBuffer = LabelBuffer, NumLabels = NumLabels, NumberBuffer = NumberBuffer, Ranges, NumRanges = NumLiveRanges](FRHICommandList& RHICmdList)
 		{
 			RHICmdList.SetViewport(ViewRect.Min.X, ViewRect.Min.Y, 0.f, ViewRect.Max.X, ViewRect.Max.Y, 1.f);
 
@@ -205,6 +220,19 @@ FScreenPassTexture FVA_OverheadViewExtension::Draw_RenderThread(FRDGBuilder& Gra
 					RHICmdList.SetStreamSource(0, NumberBuffer, Ranges[RangeIndex].Start * sizeof(FVA_OverheadNumberEntry));
 					RHICmdList.DrawPrimitive(0, NumberPrimitives, Ranges[RangeIndex].Count);
 				}
+			}
+
+			// Labels draw last, so damage numbers do not cover them
+			if (NumLabels > 0 && LabelBuffer.IsValid())
+			{
+				PSOInit.BoundShaderState.VertexDeclarationRHI = GVA_OverheadVertexDeclarations.Labels;
+				PSOInit.BoundShaderState.VertexShaderRHI = LabelsVS.GetVertexShader();
+				PSOInit.BoundShaderState.PixelShaderRHI = DigitsPS.GetPixelShader();
+				SetGraphicsPipelineState(RHICmdList, PSOInit, 0);
+				SetShaderParameters(RHICmdList, LabelsVS, LabelsVS.GetVertexShader(), PassParameters->Shader);
+				SetShaderParameters(RHICmdList, DigitsPS, DigitsPS.GetPixelShader(), PassParameters->Shader);
+				RHICmdList.SetStreamSource(0, LabelBuffer, 0);
+				RHICmdList.DrawPrimitive(0, LabelPrimitives, NumLabels);
 			}
 		});
 	return FScreenPassTexture(Output);

@@ -15,6 +15,9 @@ namespace VA_SwarmOverhead
 
 	// The value takes the low 20 bits of the packed float, the style the 3 bits above, which keeps the whole number exact in a float
 	inline constexpr uint32 NumberValueBits = 20;
+
+	// Number style of the "Current / Max" labels above bars. VA_OverheadDigits.usf has the same value.
+	inline constexpr uint8 LabelNumberStyle = 4;
 } // namespace VA_SwarmOverhead
 
 // One bar, read by the vertex shader as a per-instance vertex stream
@@ -40,6 +43,20 @@ struct FVA_OverheadNumberEntry
 	float ValueAndStyle = 0.f;
 };
 static_assert(sizeof(FVA_OverheadNumberEntry) == 20, "Number entries are a 20-byte vertex stream");
+
+// Two numbers above a bar, read by the label vertex shader as a per-instance vertex stream
+struct FVA_OverheadLabelInstance
+{
+	FVector3f Anchor = FVector3f::ZeroVector;
+
+	// Whole numbers up to MaxNumberValue, stored as floats so the vertex stream needs no integer attributes
+	float Current = 0.f;
+	float Max = 0.f;
+
+	// The bar's style, which places the label on top of the bar
+	float BarStyle = 0.f;
+};
+static_assert(sizeof(FVA_OverheadLabelInstance) == 24, "Label instances are a 24-byte vertex stream");
 
 // The style set as shader constants, colors already encoded for the post-tonemap target
 struct FVA_OverheadStyleConstants

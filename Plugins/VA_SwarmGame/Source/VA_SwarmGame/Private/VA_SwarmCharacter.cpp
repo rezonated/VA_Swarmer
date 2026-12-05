@@ -82,6 +82,19 @@ uint8 AVA_SwarmCharacter::GetBarStyle() const
 	return IsLocallyControlled() ? VA_SwarmBarStyles::LocalPlayer : VA_SwarmBarStyles::Player;
 }
 
+bool AVA_SwarmCharacter::GetBarNumbers(uint32& OutCurrent, uint32& OutMax) const
+{
+	const AVA_SwarmPlayerState* State = GetPlayerState<AVA_SwarmPlayerState>();
+	if (!State || !IsLocallyControlled())
+	{
+		return false;
+	}
+	const UVA_SwarmHealthSet* Health = State->GetHealthSet();
+	OutCurrent = static_cast<uint32>(FMath::Max(FMath::CeilToInt32(Health->GetHealth()), 0));
+	OutMax = static_cast<uint32>(FMath::Max(FMath::RoundToInt32(Health->GetMaxHealth()), 0));
+	return true;
+}
+
 void AVA_SwarmCharacter::BeginPlay()
 {
 	Super::BeginPlay();

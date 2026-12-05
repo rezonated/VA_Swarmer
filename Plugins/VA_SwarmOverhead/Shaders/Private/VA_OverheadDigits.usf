@@ -11,9 +11,15 @@ static const float HalfStroke = 0.075;
 static const float OneWidth = 2.0 * HalfStroke;
 static const float OutlineWidth = 0.07;
 
-// Seven-segment masks, bit 0 to 6 for segments a to g
+// Seven-segment masks, bit 0 to 6 for segments a to g. Bit 7 is the slash of a label.
 static const uint DigitMasks[10] = { 0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f };
+static const uint SlashMask = 0x80;
 static const uint Powers[6] = { 1, 10, 100, 1000, 10000, 100000 };
+
+uint CountDigits(uint Value)
+{
+	return Value >= 100000 ? 6 : Value >= 10000 ? 5 : Value >= 1000 ? 4 : Value >= 100 ? 3 : Value >= 10 ? 2 : 1;
+}
 
 // One entry draws six quads, one per digit. Quads past the value's digit count, and entries outside their lifetime, do not draw.
 void MainVS(
@@ -30,7 +36,7 @@ void MainVS(
 	const uint Style = min(Packed >> 20, 7u);
 	const float4 Size = NumberSize[Style];
 	const float Age = (Time - SpawnTime) / Size.z;
-	const uint NumDigits = Value >= 100000 ? 6 : Value >= 10000 ? 5 : Value >= 1000 ? 4 : Value >= 100 ? 3 : Value >= 10 ? 2 : 1;
+	const uint NumDigits = CountDigits(Value);
 	const uint Digit = VertexId / 6;
 	OutDigit = 0.0;
 	OutParams = 0.0;
@@ -70,6 +76,80 @@ void MainVS(
 	OutParams = float4(saturate((1.0 - Age) / max(Size.w, 1e-3)), Style, 0.0, 0.0);
 }
 
+// Labels use number style 4 (VA_SwarmOverhead::LabelNumberStyle) and rest this many pixels at 1080 lines above the top of their bar
+static const uint LabelNumberStyle = 4;
+static const float LabelGap = 3.0;
+
+// Space on each side of a label's slash, in digit units
+static const float SlashSpace = 0.2;
+
+// Glyph Index of "Current / Max" as a segment mask
+uint LabelGlyphMask(uint Index, uint Current, uint CurrentDigits, uint Max, uint MaxDigits)
+{
+	if (Index == CurrentDigits)
+	{
+		return SlashMask;
+	}
+	const bool bCurrent = Index < CurrentDigits;
+	const uint Value = bCurrent ? Current : Max;
+	const uint Place = bCurrent ? CurrentDigits - 1 - Index : MaxDigits - 1 - (Index - CurrentDigits - 1);
+	return DigitMasks[(Value / Powers[Place]) % 10];
+}
+
+// One label draws up to 13 quads, one per glyph, centered on the bar and resting on its top edge
+void LabelVS(
+	float3 Anchor : ATTRIBUTE0,
+	float2 Values : ATTRIBUTE1,
+	float BarStyle : ATTRIBUTE2,
+	uint VertexId : SV_VertexID,
+	out float4 OutDigit : TEXCOORD0,
+	out float4 OutParams : TEXCOORD1,
+	out float4 OutPosition : SV_POSITION)
+{
+	const uint Current = min((uint)Values.x, 999999u);
+	const uint Max = min((uint)Values.y, 999999u);
+	const uint CurrentDigits = CountDigits(Current);
+	const uint NumGlyphs = CurrentDigits + 1 + CountDigits(Max);
+	const uint Glyph = VertexId / 6;
+	const float4 Bar = BarSize[min((uint)round(BarStyle), 15u)];
+	OutDigit = 0.0;
+	OutParams = 0.0;
+
+	float2 Ndc;
+	const bool bInFront = ProjectToNdc(Anchor + float3(0.0, 0.0, Bar.w), Ndc);
+	if (Glyph >= NumGlyphs || !bInFront || any(abs(Ndc) > 1.5))
+	{
+		OutPosition = CulledPosition;
+		return;
+	}
+
+	// Left to right: the total width and where this glyph starts
+	float Total = 0.0;
+	float Start = 0.0;
+	uint Mask = 0;
+	for (uint Index = 0; Index < NumGlyphs; ++Index)
+	{
+		const uint IndexMask = LabelGlyphMask(Index, Current, CurrentDigits, Max, CountDigits(Max));
+		const bool bSlash = IndexMask == SlashMask;
+		if (Index == Glyph)
+		{
+			Start = Total + (bSlash ? SlashSpace : 0.0);
+			Mask = IndexMask;
+		}
+		Total += (bSlash ? DigitWidth + 2.0 * SlashSpace : IndexMask == DigitMasks[1] ? OneWidth : DigitWidth) + DigitGap;
+	}
+	Total -= DigitGap;
+
+	const float CellLeft = DigitWidth - (Mask == DigitMasks[1] ? OneWidth : DigitWidth);
+	const float Height = NumberSize[LabelNumberStyle].x * PixelScale;
+	const float Bottom = (Bar.z + Bar.y + LabelGap) * PixelScale;
+	const float2 DigitPoint = lerp(float2(CellLeft, 0.0) - DigitPad, float2(DigitWidth, 1.0) + DigitPad, QuadCorner(VertexId));
+	const float2 Pixels = float2((Start - 0.5 * Total + DigitPoint.x - CellLeft) * Height, Bottom + DigitPoint.y * Height);
+	OutPosition = OffsetPosition(Ndc, Pixels);
+	OutDigit = float4(DigitPoint, Mask, 1.0 / Height);
+	OutParams = float4(1.0, LabelNumberStyle, 0.0, 0.0);
+}
+
 float SegmentDistance(float2 Point, float2 A, float2 B)
 {
 	const float2 ToPoint = Point - A;
@@ -78,7 +158,7 @@ float SegmentDistance(float2 Point, float2 A, float2 B)
 	return length(ToPoint - Segment * Along);
 }
 
-// Digit: point in digit units, segment mask, digit units per pixel. Params: fade, style.
+// Digit: point in digit units, segment mask, digit units per pixel. Params: fade, style. Damage numbers and labels both draw with it.
 void MainPS(float4 Digit : TEXCOORD0, float4 Params : TEXCOORD1, out float4 OutColor : SV_Target0)
 {
 	const float2 Point = Digit.xy;
@@ -89,19 +169,20 @@ void MainPS(float4 Digit : TEXCOORD0, float4 Params : TEXCOORD1, out float4 OutC
 	const float Y1 = 0.5;
 	const float Y2 = 1.0 - HalfStroke;
 
-	// Segment end points, a to g
-	const float2 Ends[14] = {
+	// Segment end points, a to g, then the slash
+	const float2 Ends[16] = {
 		float2(X0, Y2), float2(X1, Y2),
 		float2(X1, Y2), float2(X1, Y1),
 		float2(X1, Y1), float2(X1, Y0),
 		float2(X0, Y0), float2(X1, Y0),
 		float2(X0, Y1), float2(X0, Y0),
 		float2(X0, Y2), float2(X0, Y1),
-		float2(X0, Y1), float2(X1, Y1) };
+		float2(X0, Y1), float2(X1, Y1),
+		float2(X0, Y0), float2(X1, Y2) };
 
 	float Distance = 1e3;
 	[unroll]
-	for (uint Segment = 0; Segment < 7; ++Segment)
+	for (uint Segment = 0; Segment < 8; ++Segment)
 	{
 		if ((Mask >> Segment) & 1u)
 		{

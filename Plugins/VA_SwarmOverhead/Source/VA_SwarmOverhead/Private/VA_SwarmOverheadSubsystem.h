@@ -49,7 +49,7 @@ protected:
 private:
 	void HandleDamageNumbers(TConstArrayView<FVA_SwarmDamageNumber> Numbers);
 	bool RefreshStyles(FVA_OverheadStyleConstants& OutStyles);
-	void GatherBars(TArray<FVA_OverheadBarInstance>& OutBars);
+	void GatherBars(TArray<FVA_OverheadBarInstance>& OutBars, TArray<FVA_OverheadLabelInstance>& OutLabels);
 
 	TSharedPtr<FVA_OverheadViewExtension, ESPMode::ThreadSafe> ViewExtension;
 

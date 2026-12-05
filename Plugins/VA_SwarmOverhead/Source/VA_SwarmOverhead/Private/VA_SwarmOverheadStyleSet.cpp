@@ -50,6 +50,7 @@ void UVA_SwarmOverheadStyleSet::MakeDefaults(TArray<FVA_SwarmOverheadBarStyle>& 
 	OutNumbers.Add(Number(30.f, FLinearColor(1.f, 0.5f, 0.08f), 70.f, 1.1f));
 	OutNumbers.Add(Number(24.f, FLinearColor(1.f, 0.2f, 0.2f), 40.f, 0.9f));
 	OutNumbers.Add(Number(20.f, FLinearColor(1.f, 1.f, 1.f), 60.f, 1.5f));
+	OutNumbers.Add(Number(18.f, FLinearColor(1.f, 1.f, 1.f), 0.f, 1.f));
 }
 
 #if WITH_EDITOR

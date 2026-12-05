@@ -107,7 +107,7 @@ void UVA_SwarmOverheadSubsystem::Tick(float DeltaTime)
 	}
 	FVA_OverheadFrame& Frame = ViewExtension->BeginFrame();
 	Frame.bStylesChanged = RefreshStyles(Frame.Styles);
-	GatherBars(Frame.Bars);
+	GatherBars(Frame.Bars, Frame.Labels);
 
 	Ring.Expire(GetWorld()->GetTimeSeconds() - MaxNumberLifetime);
 	Frame.NumNewRanges = Ring.GetDirtyRanges(Frame.NewRanges);
@@ -172,9 +172,10 @@ bool UVA_SwarmOverheadSubsystem::RefreshStyles(FVA_OverheadStyleConstants& OutSt
 	return true;
 }
 
-void UVA_SwarmOverheadSubsystem::GatherBars(TArray<FVA_OverheadBarInstance>& OutBars)
+void UVA_SwarmOverheadSubsystem::GatherBars(TArray<FVA_OverheadBarInstance>& OutBars, TArray<FVA_OverheadLabelInstance>& OutLabels)
 {
 	OutBars.Reset();
+	OutLabels.Reset();
 	const int32 MaxBars = FMath::Max(VA_SwarmOverheadSubsystem::MaxBars, 0);
 	if (Presentation)
 	{
@@ -189,6 +190,17 @@ void UVA_SwarmOverheadSubsystem::GatherBars(TArray<FVA_OverheadBarInstance>& Out
 			Bar.Health = Source->GetBarHealth();
 			Bar.DelayedHealth = Bar.Health;
 			Bar.Style = Source->GetBarStyle();
+
+			uint32 Current = 0;
+			uint32 Max = 0;
+			if (Source->GetBarNumbers(Current, Max))
+			{
+				FVA_OverheadLabelInstance& Label = OutLabels.AddDefaulted_GetRef();
+				Label.Anchor = Bar.Anchor;
+				Label.Current = static_cast<float>(FMath::Min(Current, VA_SwarmOverhead::MaxNumberValue));
+				Label.Max = static_cast<float>(FMath::Min(Max, VA_SwarmOverhead::MaxNumberValue));
+				Label.BarStyle = Bar.Style;
+			}
 		}
 	}
 

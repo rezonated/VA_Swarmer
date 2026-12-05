@@ -18,4 +18,7 @@ public:
 
 	// Index of the bar style in the overhead style set
 	virtual uint8 GetBarStyle() const = 0;
+
+	// Two whole numbers shown above the bar as "Current / Max", such as health left and the maximum. Returns false to show none.
+	virtual bool GetBarNumbers(uint32& OutCurrent, uint32& OutMax) const { return false; }
 };

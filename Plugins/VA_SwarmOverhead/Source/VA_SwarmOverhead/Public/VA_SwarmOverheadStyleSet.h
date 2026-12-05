@@ -57,7 +57,8 @@ struct VA_SWARMOVERHEAD_API FVA_SwarmOverheadNumberStyle
 };
 
 // Up to 16 bar styles and 8 number styles. A bar's or a number's style byte picks the entry. The game's bar style indices are in
-// VA_SwarmBarStyles. Number styles: 0 damage dealt, 1 heavy damage dealt, 2 damage taken, 3 the floating text benchmark.
+// VA_SwarmBarStyles. Number styles: 0 damage dealt, 1 heavy damage dealt, 2 damage taken, 3 the floating text benchmark, 4 the
+// "Current / Max" label above a bar, which uses only the digit height and color.
 UCLASS(BlueprintType)
 class VA_SWARMOVERHEAD_API UVA_SwarmOverheadStyleSet : public UPrimaryDataAsset
 {

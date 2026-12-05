@@ -15,6 +15,7 @@ struct FScreenPassTexture;
 struct FVA_OverheadFrame
 {
 	TArray<FVA_OverheadBarInstance> Bars;
+	TArray<FVA_OverheadLabelInstance> Labels;
 
 	// Ring entries written since the last frame, in ring order, and the ring slots they go to
 	TArray<FVA_OverheadNumberEntry> NewNumbers;
@@ -29,7 +30,7 @@ struct FVA_OverheadFrame
 	FVA_OverheadStyleConstants Styles;
 };
 
-// Draws the bars and damage numbers into scene color after tonemapping: one raster pass with an instanced draw for bars and one for digits.
+// Draws the bars, their labels and the damage numbers into scene color after tonemapping: one raster pass with an instanced draw for each.
 // Instance data lives in persistent vertex buffers, and only the new damage number entries are copied each frame.
 class FVA_OverheadViewExtension : public FWorldSceneViewExtension
 {
@@ -55,6 +56,10 @@ private:
 	FBufferRHIRef BarBuffer;
 	int32 BarCapacity = 0;
 	int32 NumBars = 0;
+
+	FBufferRHIRef LabelBuffer;
+	int32 LabelCapacity = 0;
+	int32 NumLabels = 0;
 
 	FBufferRHIRef NumberBuffer;
 	FVA_SwarmOverheadNumberRing::FRange LiveRanges[2];

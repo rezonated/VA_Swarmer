@@ -39,15 +39,17 @@ VA_OVERHEAD_DECLARE_SHADER(FVA_OverheadBarsVS)
 VA_OVERHEAD_DECLARE_SHADER(FVA_OverheadBarsPS)
 VA_OVERHEAD_DECLARE_SHADER(FVA_OverheadDigitsVS)
 VA_OVERHEAD_DECLARE_SHADER(FVA_OverheadDigitsPS)
+VA_OVERHEAD_DECLARE_SHADER(FVA_OverheadLabelsVS)
 
 #undef VA_OVERHEAD_DECLARE_SHADER
 
-// Per-instance streams: bars read FVA_OverheadBarInstance, digits read FVA_OverheadNumberEntry
+// Per-instance streams: bars read FVA_OverheadBarInstance, digits read FVA_OverheadNumberEntry, labels read FVA_OverheadLabelInstance
 class FVA_OverheadVertexDeclarations : public FRenderResource
 {
 public:
 	FVertexDeclarationRHIRef Bars;
 	FVertexDeclarationRHIRef Numbers;
+	FVertexDeclarationRHIRef Labels;
 
 	virtual void InitRHI(FRHICommandListBase& RHICmdList) override;
 	virtual void ReleaseRHI() override;
