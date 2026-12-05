@@ -266,6 +266,9 @@ FMassReplicatedAgentHandle AVA_SwarmClientBubbleInfo::AddAgent(const FMassClient
 			FirstOpenBlock = Block;
 			// The client keeps one entity record per network ID across all blocks, and expects a fodder added again to have a higher
 			// replication ID. Each fast array counts its own IDs, so the blocks share one counter.
+			// A fodder stays in one block until it dies, and network IDs are not reused. If fodder ever leave a client's relevance and come
+			// back, one could land in another block within 5 s of its removal, and the first block's AgentsRemoveDataMap timer would clear
+			// the record of the live fodder (each Mass client handler keeps its own map).
 			FVA_SwarmClientBubbleSerializer& Serializer = Carriers[Block]->GetSerializer();
 			Serializer.IDCounter = LastReplicationID;
 			// Freed handle indexes are reused first, so a block of at most BlockSize agents gives indexes below BlockSize
