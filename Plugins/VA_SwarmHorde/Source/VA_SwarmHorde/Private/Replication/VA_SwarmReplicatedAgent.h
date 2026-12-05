@@ -10,7 +10,7 @@
 #include "VA_SwarmHordeTypes.h"
 #include "VA_SwarmReplicatedAgent.generated.h"
 
-// What a client gets for one fodder: 2 cm positions from the arena center, a yaw byte, the state and the bar health. The arena is flat, so no
+// What a client gets for one fodder: 2 cm positions from the arena center, a yaw byte, the state, the move clip and the bar health. The arena is flat, so no
 // height. Iris sends it through FVA_SwarmReplicatedAgentNetSerializer, which leaves out the template ID.
 USTRUCT()
 struct VA_SWARMHORDE_API FVA_SwarmReplicatedAgent : public FReplicatedAgentBase
@@ -32,8 +32,12 @@ struct VA_SWARMHORDE_API FVA_SwarmReplicatedAgent : public FReplicatedAgentBase
 	UPROPERTY()
 	uint8 Health = 255;
 
+	// VA_SwarmClip: idle, run or a strafe clip, picked by the host from the fodder's true velocity
+	UPROPERTY()
+	uint8 Clip = VA_SwarmClip::Idle;
+
 	// Writes the packed fields. Returns true when one of them changed.
-	bool Pack(const FVector2f& Position, float YawDegrees, EVA_SwarmFodderState InState, uint8 InHealth);
+	bool Pack(const FVector2f& Position, float YawDegrees, EVA_SwarmFodderState InState, uint8 InHealth, uint8 InClip);
 
 	FVector2f GetPosition() const;
 	float GetYawDegrees() const;
@@ -42,7 +46,7 @@ struct VA_SWARMHORDE_API FVA_SwarmReplicatedAgent : public FReplicatedAgentBase
 	// True when the packed fields match. The network and template IDs are not compared.
 	bool HasSameFields(const FVA_SwarmReplicatedAgent& Other) const
 	{
-		return X == Other.X && Y == Other.Y && Yaw == Other.Yaw && State == Other.State && Health == Other.Health;
+		return X == Other.X && Y == Other.Y && Yaw == Other.Yaw && State == Other.State && Health == Other.Health && Clip == Other.Clip;
 	}
 };
 

@@ -126,8 +126,9 @@ void UVA_SwarmRenderFeedProcessor::Execute(FMassEntityManager& EntityManager, FM
 			{
 				const FTransform& Transform = Transforms[It].GetTransform();
 				const float Yaw = static_cast<float>(Transform.GetRotation().Rotator().Yaw);
-				VA_SwarmRenderFeed::Append(
-					S, Transform, Yaw, Anims[It], VA_SwarmRenderFeed::GetStateClip(Brains[It].State, Moves[It].Velocity, Yaw, Anims[It].Clip), Now);
+				FVA_SwarmClientAnimFragment& Anim = Anims[It];
+				Anim.StateClip = VA_SwarmRenderFeed::GetStateClip(Brains[It].State, Moves[It].Velocity, Yaw, Anim.StateClip);
+				VA_SwarmRenderFeed::Append(S, Transform, Yaw, Anim, Anim.StateClip, Now);
 			}
 		});
 
@@ -146,23 +147,14 @@ void UVA_SwarmRenderFeedProcessor::Execute(FMassEntityManager& EntityManager, FM
 				{
 					continue;
 				}
-				// Velocity from the oldest to the newest sample, which halves the position noise of two consecutive samples. The host facing comes with the
-				// samples, so the drawn yaw picks the strafe clip.
-				FVector2f Velocity = FVector2f::ZeroVector;
-				if (Samples.NumSamples >= 2)
-				{
-					const FVA_SwarmNetSample& Newest = Samples.Samples[Samples.NumSamples - 1];
-					const FVA_SwarmNetSample& Before = Samples.Samples[0];
-					const float Span = Newest.Time - Before.Time;
-					if (Span > UE_KINDA_SMALL_NUMBER)
-					{
-						Velocity = (Newest.Position - Before.Position) / Span;
-					}
-				}
+				// In Move the host's clip, picked from the true velocity. A velocity from the samples is noisy and flips the jog clips.
+				const FVA_SwarmNetSample& Newest = Samples.Newest();
 				const FTransform& Transform = Transforms[It].GetTransform();
 				const float Yaw = static_cast<float>(Transform.GetRotation().Rotator().Yaw);
-				VA_SwarmRenderFeed::Append(
-					S, Transform, Yaw, Anims[It], VA_SwarmRenderFeed::GetStateClip(Samples.Newest().State, Velocity, Yaw, Anims[It].Clip), Now);
+				const uint8 Clip = Newest.State == EVA_SwarmFodderState::Move
+									 ? Newest.Clip
+									 : VA_SwarmRenderFeed::GetStateClip(Newest.State, FVector2f::ZeroVector, Yaw, Anims[It].Clip);
+				VA_SwarmRenderFeed::Append(S, Transform, Yaw, Anims[It], Clip, Now);
 			}
 		});
 

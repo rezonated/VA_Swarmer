@@ -22,18 +22,19 @@ DEFINE_LOG_CATEGORY_STATIC(LogVA_SwarmReplication, Log, All);
 // Fodder updates a client received. S3 divides the host's Iris bytes for the block carriers by this count.
 CSV_DEFINE_CATEGORY(VA_SwarmNet, true);
 
-bool FVA_SwarmReplicatedAgent::Pack(const FVector2f& Position, float YawDegrees, EVA_SwarmFodderState InState, uint8 InHealth)
+bool FVA_SwarmReplicatedAgent::Pack(const FVector2f& Position, float YawDegrees, EVA_SwarmFodderState InState, uint8 InHealth, uint8 InClip)
 {
 	const int16 NewX = VA_SwarmQuantize::PackPosition(Position.X);
 	const int16 NewY = VA_SwarmQuantize::PackPosition(Position.Y);
 	const uint8 NewYaw = VA_SwarmQuantize::PackAngle(YawDegrees);
 	const uint8 NewState = static_cast<uint8>(InState);
-	const bool bChanged = NewX != X || NewY != Y || NewYaw != Yaw || NewState != State || InHealth != Health;
+	const bool bChanged = NewX != X || NewY != Y || NewYaw != Yaw || NewState != State || InHealth != Health || InClip != Clip;
 	X = NewX;
 	Y = NewY;
 	Yaw = NewYaw;
 	State = NewState;
 	Health = InHealth;
+	Clip = InClip;
 	return bChanged;
 }
 
@@ -76,6 +77,7 @@ namespace VA_SwarmReplication
 		Sample.Yaw = Agent.GetYawDegrees();
 		Sample.Time = Now;
 		Sample.State = Agent.GetState();
+		Sample.Clip = Agent.Clip;
 		return Sample;
 	}
 

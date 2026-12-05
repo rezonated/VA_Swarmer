@@ -35,6 +35,7 @@ void UVA_SwarmReplicationProcessor::ConfigureQueries(const TSharedRef<FMassEntit
 	EntityQuery.AddRequirement<FVA_SwarmFacingFragment>(EMassFragmentAccess::ReadOnly);
 	EntityQuery.AddRequirement<FVA_SwarmBrainFragment>(EMassFragmentAccess::ReadOnly);
 	EntityQuery.AddRequirement<FVA_SwarmBarFragment>(EMassFragmentAccess::ReadOnly);
+	EntityQuery.AddRequirement<FVA_SwarmClientAnimFragment>(EMassFragmentAccess::ReadOnly);
 	EntityQuery.AddRequirement<FMassNetworkIDFragment>(EMassFragmentAccess::ReadOnly);
 	EntityQuery.AddRequirement<FReplicationTemplateIDFragment>(EMassFragmentAccess::ReadOnly);
 	EntityQuery.AddRequirement<FVA_SwarmReplicationFragment>(EMassFragmentAccess::ReadWrite);
@@ -128,6 +129,7 @@ void UVA_SwarmReplicationProcessor::Execute(FMassEntityManager& EntityManager, F
 			const TConstArrayView<FVA_SwarmFacingFragment> Facings = Chunk.GetFragmentView<FVA_SwarmFacingFragment>();
 			const TConstArrayView<FVA_SwarmBrainFragment> Brains = Chunk.GetFragmentView<FVA_SwarmBrainFragment>();
 			const TConstArrayView<FVA_SwarmBarFragment> Bars = Chunk.GetFragmentView<FVA_SwarmBarFragment>();
+			const TConstArrayView<FVA_SwarmClientAnimFragment> Anims = Chunk.GetFragmentView<FVA_SwarmClientAnimFragment>();
 			const TConstArrayView<FMassNetworkIDFragment> NetIds = Chunk.GetFragmentView<FMassNetworkIDFragment>();
 			const TConstArrayView<FReplicationTemplateIDFragment> TemplateIds = Chunk.GetFragmentView<FReplicationTemplateIDFragment>();
 			const TArrayView<FVA_SwarmReplicationFragment> Replicated = Chunk.GetMutableFragmentView<FVA_SwarmReplicationFragment>();
@@ -147,7 +149,10 @@ void UVA_SwarmReplicationProcessor::Execute(FMassEntityManager& EntityManager, F
 				FVA_SwarmReplicatedAgent& Agent = Agents.AddDefaulted_GetRef();
 				Agent.SetNetID(NetIds[It].NetID);
 				Agent.SetTemplateID(TemplateIds[It].ID);
-				Agent.Pack(Moves[It].Position, Facings[It].Yaw, Brains[It].State, Bars[It].Health);
+				// The render feed picked the clip last frame. Only move clips go out: clients play the other states' clips from the state.
+				const uint8 StateClip = Anims[It].StateClip;
+				Agent.Pack(Moves[It].Position, Facings[It].Yaw, Brains[It].State, Bars[It].Health,
+					VA_SwarmClip::IsLocomotion(StateClip) ? StateClip : VA_SwarmClip::Idle);
 				Positions.Add(Moves[It].Position);
 				Entities.Add(Chunk.GetEntity(It));
 				Fragments.Add(&Fragment);

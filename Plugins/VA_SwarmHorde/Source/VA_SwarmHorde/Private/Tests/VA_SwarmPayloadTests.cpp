@@ -12,18 +12,37 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVA_SwarmPayloadRoundTripTest, "VA_Swarm.Horde.
 bool FVA_SwarmPayloadRoundTripTest::RunTest(const FString& Parameters)
 {
 	FVA_SwarmReplicatedAgent Agent;
-	TestTrue(TEXT("first pack changes"), Agent.Pack(FVector2f(1234.5f, -6000.3f), 271.f, EVA_SwarmFodderState::Windup, 200));
+	TestTrue(TEXT("first pack changes"), Agent.Pack(FVector2f(1234.5f, -6000.3f), 271.f, EVA_SwarmFodderState::Windup, 200, VA_SwarmClip::Idle));
 	TestTrue(TEXT("position within a step"), Agent.GetPosition().Equals(FVector2f(1234.5f, -6000.3f), 1.01f));
 	TestTrue(TEXT("yaw within a step"), FMath::Abs(Agent.GetYawDegrees() - 271.f) <= 360.f / 256.f);
 	TestEqual(TEXT("state"), Agent.GetState(), EVA_SwarmFodderState::Windup);
 	TestEqual(TEXT("health"), Agent.Health, static_cast<uint8>(200));
 
-	TestFalse(TEXT("same values do not change"), Agent.Pack(FVector2f(1234.6f, -6000.1f), 271.1f, EVA_SwarmFodderState::Windup, 200));
-	TestTrue(TEXT("health change"), Agent.Pack(FVector2f(1234.6f, -6000.1f), 271.1f, EVA_SwarmFodderState::Windup, 150));
+	TestFalse(TEXT("same values do not change"), Agent.Pack(FVector2f(1234.6f, -6000.1f), 271.1f, EVA_SwarmFodderState::Windup, 200, VA_SwarmClip::Idle));
+	TestTrue(TEXT("health change"), Agent.Pack(FVector2f(1234.6f, -6000.1f), 271.1f, EVA_SwarmFodderState::Windup, 150, VA_SwarmClip::Idle));
+	TestTrue(TEXT("clip change"), Agent.Pack(FVector2f(1234.6f, -6000.1f), 271.1f, EVA_SwarmFodderState::Windup, 150, VA_SwarmClip::FirstStrafe + 2));
+	TestEqual(TEXT("clip"), Agent.Clip, static_cast<uint8>(VA_SwarmClip::FirstStrafe + 2));
 
-	Agent.Pack(FVector2f(-90000.f, 90000.f), -90.f, EVA_SwarmFodderState::Move, 255);
+	Agent.Pack(FVector2f(-90000.f, 90000.f), -90.f, EVA_SwarmFodderState::Move, 255, VA_SwarmClip::Idle);
 	TestEqual(TEXT("far positions clamp"), Agent.X, MIN_int16);
 	TestEqual(TEXT("negative yaw wraps"), Agent.Yaw, static_cast<uint8>(192));
+	return true;
+}
+
+// Idle, run and the seven strafe clips go out as 4 bit indexes and come back as the same clips
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVA_SwarmMoveIndexTest, "VA_Swarm.Horde.Payload.MoveIndex", VA_SwarmHordeTests::TestFlags)
+
+bool FVA_SwarmMoveIndexTest::RunTest(const FString& Parameters)
+{
+	const uint8 Clips[] = {VA_SwarmClip::Idle, VA_SwarmClip::Run, VA_SwarmClip::FirstStrafe, VA_SwarmClip::FirstStrafe + 6};
+	for (const uint8 Clip : Clips)
+	{
+		const uint8 Index = VA_SwarmClip::ToMoveIndex(Clip);
+		TestTrue(FString::Printf(TEXT("clip %d index fits"), Clip), Index < VA_SwarmClip::NumMoveIndexes);
+		TestEqual(FString::Printf(TEXT("clip %d round trip"), Clip), VA_SwarmClip::FromMoveIndex(Index), Clip);
+	}
+	TestEqual(TEXT("last strafe takes the last index"), VA_SwarmClip::ToMoveIndex(VA_SwarmClip::FirstStrafe + 6),
+		static_cast<uint8>(VA_SwarmClip::NumMoveIndexes - 1));
 	return true;
 }
 
@@ -61,11 +80,11 @@ bool FVA_SwarmNeedsSendTest::RunTest(const FString& Parameters)
 	const float Far = FMath::Square(5000.f);
 
 	FVA_SwarmReplicatedAgent Sent;
-	Sent.Pack(FVector2f(0.f, 0.f), 0.f, EVA_SwarmFodderState::Move, 255);
+	Sent.Pack(FVector2f(0.f, 0.f), 0.f, EVA_SwarmFodderState::Move, 255, VA_SwarmClip::Idle);
 	FVA_SwarmReplicatedAgent Moved = Sent;
-	Moved.Pack(FVector2f(100.f, 0.f), 0.f, EVA_SwarmFodderState::Move, 255);
+	Moved.Pack(FVector2f(100.f, 0.f), 0.f, EVA_SwarmFodderState::Move, 255, VA_SwarmClip::Idle);
 	FVA_SwarmReplicatedAgent Attacking = Sent;
-	Attacking.Pack(FVector2f(0.f, 0.f), 0.f, EVA_SwarmFodderState::Windup, 255);
+	Attacking.Pack(FVector2f(0.f, 0.f), 0.f, EVA_SwarmFodderState::Windup, 255, VA_SwarmClip::Idle);
 
 	TestFalse(TEXT("near, before its interval"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Moved, 1.04, Near, Bands));
 	TestTrue(TEXT("near, after its interval"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Moved, 1.06, Near, Bands));
@@ -75,6 +94,10 @@ bool FVA_SwarmNeedsSendTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("far, after its interval"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Moved, 1.51, Far, Bands));
 	TestFalse(TEXT("unchanged, interval passed"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Sent, 2.0, Near, Bands));
 	TestTrue(TEXT("state change goes at once"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Attacking, 1.001, Far, Bands));
+	FVA_SwarmReplicatedAgent Jogging = Sent;
+	Jogging.Pack(FVector2f(0.f, 0.f), 0.f, EVA_SwarmFodderState::Move, 255, VA_SwarmClip::Run);
+	TestFalse(TEXT("clip change waits for its interval"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Jogging, 1.04, Near, Bands));
+	TestTrue(TEXT("clip change after its interval"), VA_SwarmReplication::NeedsSend(Sent, 1.0, Jogging, 1.06, Near, Bands));
 	return true;
 }
 

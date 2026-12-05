@@ -76,6 +76,17 @@ namespace VA_SwarmClip
 		return Index == 0 ? Run : static_cast<uint8>(FirstStrafe + Index - 1);
 	}
 
+	// A move clip as a client gets it from the host, a 4 bit index: 0 idle, 1 run, 2 to 8 the strafe clips
+	inline constexpr uint8 NumMoveIndexes = 9;
+	inline constexpr uint8 ToMoveIndex(uint8 Clip)
+	{
+		return Clip >= FirstStrafe ? static_cast<uint8>(Clip - FirstStrafe + 2) : Clip;
+	}
+	inline constexpr uint8 FromMoveIndex(uint8 Index)
+	{
+		return Index >= 2 ? static_cast<uint8>(FirstStrafe + Index - 2) : Index;
+	}
+
 	// Bit 8 of a render feed clip value: the body flies on an arc from the hit direction. Bits 16 to 23 hold that direction.
 	inline constexpr int32 LaunchBit = 1 << 8;
 	inline constexpr int32 HitDirectionShift = 16;
@@ -148,6 +159,9 @@ struct FVA_SwarmNetSample
 	// World time the update arrived
 	float Time = 0.f;
 	EVA_SwarmFodderState State = EVA_SwarmFodderState::Move;
+
+	// The host's move clip (VA_SwarmClip): idle, run or a strafe clip. Played in Move.
+	uint8 Clip = VA_SwarmClip::Idle;
 };
 
 // Client. The last three replicated states, newest last, and the correction still to fade out.
@@ -187,6 +201,9 @@ struct VA_SWARMHORDE_API FVA_SwarmClientAnimFragment : public FMassFragment
 	float FlinchTime = -1000.f;
 
 	uint8 Clip = 0;
+
+	// Host. The clip for the fodder's state and velocity before a flinch, which the replication processor sends to clients.
+	uint8 StateClip = 0;
 };
 
 // One fodder death as the host sends it to clients: 10 bytes on the wire
