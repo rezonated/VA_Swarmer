@@ -73,7 +73,7 @@ void UVA_SwarmAbility_EliteSlam::Slam()
 			const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
 			if (Pawn && !Player->IsDead() && FVector::DistSquared2D(Pawn->GetActorLocation(), SlamCenter) <= FMath::Square(Settings.SlamRadius))
 			{
-				VA_SwarmEffects::ApplyDamage(*Source, *Player->GetAbilitySystemComponent(), Settings.SlamDamage);
+				VA_SwarmEffects::ApplyDamage(*Source, *Player->GetAbilitySystemComponent(), Settings.SlamDamage, Source->GetAvatarActor()->GetActorLocation());
 				++Hits;
 			}
 		}

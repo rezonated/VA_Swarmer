@@ -49,6 +49,6 @@ namespace VA_SwarmEffects
 	// Applies UVA_SwarmEffect_GrantTags with Tag for Seconds from Source to Target
 	VA_SWARMGAME_API FActiveGameplayEffectHandle GrantTag(UAbilitySystemComponent& Source, UAbilitySystemComponent& Target, FGameplayTag Tag, float Seconds);
 
-	// Applies UVA_SwarmEffect_Damage from Source to Target
-	VA_SWARMGAME_API void ApplyDamage(UAbilitySystemComponent& Source, UAbilitySystemComponent& Target, float Damage);
+	// Applies UVA_SwarmEffect_Damage from Source to Target. Origin is where the hit came from, for the target's hit react.
+	VA_SWARMGAME_API void ApplyDamage(UAbilitySystemComponent& Source, UAbilitySystemComponent& Target, float Damage, const FVector& Origin);
 } // namespace VA_SwarmEffects

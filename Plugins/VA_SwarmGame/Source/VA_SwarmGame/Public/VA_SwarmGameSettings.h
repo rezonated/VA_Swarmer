@@ -56,6 +56,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Dash")
 	float DashInvulnerableSeconds = 0.3f;
 
+	// Player flinch montages by the side a hit comes from: front, right, back, left. They are additive.
+	UPROPERTY(Config, EditAnywhere, Category = "Players")
+	TArray<TSoftObjectPtr<UAnimMontage>> HitReactMontages;
+
 	// Dash montages by direction from the facing: forward first, then clockwise in 45 degree steps (F, FR, R, BR, B, BL, L, FL)
 	UPROPERTY(Config, EditAnywhere, Category = "Dash")
 	TArray<TSoftObjectPtr<UAnimMontage>> DashMontages;

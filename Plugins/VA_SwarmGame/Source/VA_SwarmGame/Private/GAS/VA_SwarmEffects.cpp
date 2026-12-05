@@ -58,9 +58,11 @@ FActiveGameplayEffectHandle VA_SwarmEffects::GrantTag(UAbilitySystemComponent& S
 	return Source.ApplyGameplayEffectSpecToTarget(*Spec.Data, &Target);
 }
 
-void VA_SwarmEffects::ApplyDamage(UAbilitySystemComponent& Source, UAbilitySystemComponent& Target, float Damage)
+void VA_SwarmEffects::ApplyDamage(UAbilitySystemComponent& Source, UAbilitySystemComponent& Target, float Damage, const FVector& Origin)
 {
-	const FGameplayEffectSpecHandle Spec = Source.MakeOutgoingSpec(UVA_SwarmEffect_Damage::StaticClass(), 1.f, Source.MakeEffectContext());
+	FGameplayEffectContextHandle Context = Source.MakeEffectContext();
+	Context.AddOrigin(Origin);
+	const FGameplayEffectSpecHandle Spec = Source.MakeOutgoingSpec(UVA_SwarmEffect_Damage::StaticClass(), 1.f, Context);
 	if (Spec.IsValid())
 	{
 		Spec.Data->SetSetByCallerMagnitude(VA_SwarmGameTags::SetByCaller_Damage, Damage);

@@ -48,6 +48,12 @@ public:
 	// Dash montage for a direction index from UVA_SwarmAbility_Dash::DirectionIndex, or null when DashMontages has none for it
 	UAnimMontage* GetDashMontage(int32 Index) const;
 
+	// Host. Plays a flinch on every machine for a hit from From, unless one already plays.
+	void ReactToHit(const FVector& From);
+
+	// Index into HitReactMontages for a hit this many degrees clockwise from the facing: 0 front, 1 right, 2 back, 3 left
+	static int32 HitReactIndex(double RelativeYawDegrees);
+
 	// Local player. Moves the camera this many CameraZoomStep steps out, or in for a negative count, within the zoom range.
 	void AddCameraZoom(float Steps);
 
@@ -59,6 +65,9 @@ protected:
 
 	UFUNCTION(NetMulticast, Reliable)
 	void MulticastDie();
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastHitReact(uint8 Index);
 
 	UPROPERTY(VisibleAnywhere, Category = "Camera")
 	TObjectPtr<USpringArmComponent> CameraBoom;
@@ -93,10 +102,15 @@ private:
 	void SetBarRegistered(bool bRegistered);
 	void UpdateTrails();
 	void UpdateCamera(float DeltaSeconds);
+	bool IsHitReactPlaying() const;
 
 	// DashMontages from the settings, loaded at BeginPlay so a dash does not load them on any machine
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UAnimMontage>> DashMontages;
+
+	// HitReactMontages from the settings, loaded at BeginPlay
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UAnimMontage>> HitReactMontages;
 
 	FDelegateHandle TraceHitHandle;
 	float CameraZoomTarget = 0.f;

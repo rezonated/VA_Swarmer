@@ -10,6 +10,7 @@
 #include "GAS/VA_SwarmAttributeSets.h"
 #include "GAS/VA_SwarmEffects.h"
 #include "GAS/VA_SwarmHordeProxy.h"
+#include "VA_SwarmCharacter.h"
 #include "VA_SwarmGameSettings.h"
 #include "VA_SwarmHordeSubsystem.h"
 #include "VA_SwarmPlayerController.h"
@@ -117,6 +118,10 @@ void UVA_SwarmDamageHandler::OnActorDamaged(const UAbilitySystemComponent& Victi
 	const AActor* Avatar = Victim.GetAvatarActor();
 	const FVector Position = Avatar ? Avatar->GetActorLocation() : FVector::ZeroVector;
 	AddNumber(GetInstigatorController(Context), Position, Damage, bHeavy ? EVA_SwarmDamageNumberFlags::Heavy : EVA_SwarmDamageNumberFlags::None);
+	if (AVA_SwarmCharacter* Character = Cast<AVA_SwarmCharacter>(Victim.GetAvatarActor()); Character && Context.HasOrigin())
+	{
+		Character->ReactToHit(Context.GetOrigin());
+	}
 
 	AController* VictimController = nullptr;
 	if (const APlayerState* PlayerState = Cast<APlayerState>(Victim.GetOwnerActor()))
@@ -165,7 +170,7 @@ void UVA_SwarmDamageHandler::OnFodderAttacks(TConstArrayView<FVA_SwarmAttackEven
 		const APlayerController* Controller = Horde->GetPlayerController(Event.Player);
 		if (UAbilitySystemComponent* Target = Controller ? UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Controller->PlayerState) : nullptr)
 		{
-			VA_SwarmEffects::ApplyDamage(*Source, *Target, Damage);
+			VA_SwarmEffects::ApplyDamage(*Source, *Target, Damage, Event.Position);
 		}
 	}
 }

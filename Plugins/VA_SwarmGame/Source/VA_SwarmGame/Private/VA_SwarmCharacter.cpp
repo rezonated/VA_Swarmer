@@ -19,6 +19,7 @@
 #include "NiagaraSystem.h"
 #include "VA_AnimNotifyState_TraceWindow.h"
 #include "VA_SwarmBarTypes.h"
+#include "VA_SwarmGameLog.h"
 #include "VA_SwarmGameSettings.h"
 #include "VA_SwarmHitstop.h"
 #include "VA_SwarmPlayerState.h"
@@ -198,6 +199,10 @@ void AVA_SwarmCharacter::BeginPlay()
 	{
 		DashMontages.Add(Montage.LoadSynchronous());
 	}
+	for (const TSoftObjectPtr<UAnimMontage>& Montage : UVA_SwarmGameSettings::Get().HitReactMontages)
+	{
+		HitReactMontages.Add(Montage.LoadSynchronous());
+	}
 
 	UNiagaraSystem* Trail = GetNetMode() != NM_DedicatedServer ? UVA_SwarmGameSettings::Get().TrailSystem.LoadSynchronous() : nullptr;
 	if (Trail)
@@ -211,6 +216,38 @@ void AVA_SwarmCharacter::BeginPlay()
 UAnimMontage* AVA_SwarmCharacter::GetDashMontage(int32 Index) const
 {
 	return DashMontages.IsValidIndex(Index) ? DashMontages[Index].Get() : nullptr;
+}
+
+int32 AVA_SwarmCharacter::HitReactIndex(double RelativeYawDegrees)
+{
+	return (FMath::RoundToInt(RelativeYawDegrees / 90.0) % 4 + 4) % 4;
+}
+
+void AVA_SwarmCharacter::ReactToHit(const FVector& From)
+{
+	if (!IsHitReactPlaying())
+	{
+		const double RelativeYaw = FRotator::NormalizeAxis((From - GetActorLocation()).Rotation().Yaw - GetActorRotation().Yaw);
+		MulticastHitReact(static_cast<uint8>(HitReactIndex(RelativeYaw)));
+	}
+}
+
+void AVA_SwarmCharacter::MulticastHitReact_Implementation(uint8 Index)
+{
+	UAnimInstance* Anim = GetMesh()->GetAnimInstance();
+	UAnimMontage* Montage = HitReactMontages.IsValidIndex(Index) ? HitReactMontages[Index].Get() : nullptr;
+	if (Anim && Montage && !IsHitReactPlaying())
+	{
+		// The flinch is additive, so it plays on top of a swing or a dash instead of stopping it
+		Anim->Montage_Play(Montage, 1.f, EMontagePlayReturnType::MontageLength, 0.f, /*bStopAllMontages*/ false);
+		UE_LOG(LogVA_SwarmGame, Verbose, TEXT("%s flinches from side %d"), *GetName(), Index);
+	}
+}
+
+bool AVA_SwarmCharacter::IsHitReactPlaying() const
+{
+	const UAnimInstance* Anim = GetMesh()->GetAnimInstance();
+	return Anim && HitReactMontages.ContainsByPredicate([Anim](const UAnimMontage* Montage) { return Montage && Anim->Montage_IsActive(Montage); });
 }
 
 void AVA_SwarmCharacter::AddCameraZoom(float Steps)
