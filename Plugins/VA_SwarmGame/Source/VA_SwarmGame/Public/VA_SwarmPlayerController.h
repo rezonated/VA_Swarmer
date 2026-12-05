@@ -36,6 +36,7 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
 	virtual void PlayerTick(float DeltaTime) override;
+	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
 
 	UFUNCTION(Client, Unreliable)
 	void ClientReceiveDamageNumbers(const TArray<uint8>& Packed);
@@ -55,7 +56,13 @@ private:
 	FVector2D StickAim = FVector2D::ZeroVector;
 	double StickAimTime = -100.0;
 	double QuitPendingUntil = 0.0;
+	// The last camera view from a pawn, which CalcCamera shows when nobody is left to watch
+	FVector LastViewLocation = FVector::ZeroVector;
+	FRotator LastViewRotation = FRotator::ZeroRotator;
+	TOptional<EAspectRatioAxisConstraint> LastViewAxisConstraint;
+	float LastViewFOV = 90.f;
 	bool bTabHidden = false;
+	bool bHasLastView = false;
 	TArray<uint8> PackBuffer;
 	TArray<FVA_SwarmDamageNumber> ReceivedNumbers;
 };

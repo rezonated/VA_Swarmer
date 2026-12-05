@@ -4,6 +4,8 @@
 
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
+#include "Camera/CameraTypes.h"
+#include "Camera/PlayerCameraManager.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
@@ -186,6 +188,15 @@ void AVA_SwarmPlayerController::UpdateAim()
 
 void AVA_SwarmPlayerController::UpdateSpectating()
 {
+	if (PlayerCameraManager && Cast<APawn>(GetViewTarget()))
+	{
+		const FMinimalViewInfo& View = PlayerCameraManager->GetCameraCacheView();
+		LastViewLocation = View.Location;
+		LastViewRotation = View.Rotation;
+		LastViewFOV = View.FOV;
+		LastViewAxisConstraint = View.AspectRatioAxisConstraint;
+		bHasLastView = true;
+	}
 	const AVA_SwarmGameState* SwarmState = GetWorld()->GetGameState<AVA_SwarmGameState>();
 	if (GetPawn() || !SwarmState)
 	{
@@ -208,6 +219,21 @@ void AVA_SwarmPlayerController::UpdateSpectating()
 			return;
 		}
 	}
+}
+
+void AVA_SwarmPlayerController::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	// Runs only while this controller is the view target: nobody is left to watch. A controller has no view of its own, so the camera keeps
+	// the last view from a pawn.
+	if (!bHasLastView)
+	{
+		Super::CalcCamera(DeltaTime, OutResult);
+		return;
+	}
+	OutResult.Location = LastViewLocation;
+	OutResult.Rotation = LastViewRotation;
+	OutResult.FOV = LastViewFOV;
+	OutResult.AspectRatioAxisConstraint = LastViewAxisConstraint;
 }
 
 void AVA_SwarmPlayerController::Dash()

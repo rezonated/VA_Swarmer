@@ -91,6 +91,9 @@ namespace VA_SwarmCharacterPrivate
 
 AVA_SwarmCharacter::AVA_SwarmCharacter(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
+	// Replicated to every client at any distance: opposite corners of the arena are 170 m apart, past the 150 m pawn cull distance, and a dead
+	// player watches a living teammate wherever it is
+	bAlwaysRelevant = true;
 	bUseControllerRotationYaw = false;
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->bOrientRotationToMovement = false;
