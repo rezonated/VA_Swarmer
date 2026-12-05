@@ -45,6 +45,7 @@ void UVA_SwarmBenchSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	const TCHAR* CommandLine = FCommandLine::Get();
 	bAutopilot = FParse::Value(CommandLine, TEXT("SwarmAutopilot="), AutopilotSeed) || FParse::Param(CommandLine, TEXT("SwarmAutopilot"));
 	FParse::Value(CommandLine, TEXT("SwarmAutopilotRadius="), AutopilotRadius);
+	FParse::Value(CommandLine, TEXT("SwarmAutopilotHold="), AutopilotHold);
 	bSpikeS8 = FParse::Param(CommandLine, TEXT("SwarmSpikeS8"));
 	bRamp = FParse::Param(CommandLine, TEXT("SwarmRamp"));
 	const bool bScene = FParse::Value(CommandLine, TEXT("SwarmScene="), SceneName);
@@ -169,7 +170,7 @@ void UVA_SwarmBenchSubsystem::EnsureAutopilot(UWorld& World)
 	if (APlayerController* Controller = GetGameInstance()->GetFirstLocalPlayerController(&World))
 	{
 		UVA_SwarmAutopilotComponent* Component = NewObject<UVA_SwarmAutopilotComponent>(Controller);
-		Component->Configure(AutopilotSeed, AutopilotRadius);
+		Component->Configure(AutopilotSeed, AutopilotRadius, AutopilotHold);
 		Component->RegisterComponent();
 		Autopilot = Component;
 	}

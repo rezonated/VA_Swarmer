@@ -29,7 +29,8 @@ class UVA_SwarmAutopilotComponent;
 //
 // Host: -SwarmExec="<command>,<command>" runs console commands once the arena has fodder, in the format of -ExecCmds, which Shipping builds ignore.
 //
-// Any machine: -SwarmAutopilot=<seed> drives the local player (UVA_SwarmAutopilotComponent), and -SwarmAutopilotRadius=<cm> sets its range.
+// Any machine: -SwarmAutopilot=<seed> drives the local player (UVA_SwarmAutopilotComponent), -SwarmAutopilotRadius=<cm> sets its range, and
+// -SwarmAutopilotHold=<s> makes it stand that long at each waypoint.
 UCLASS()
 class UVA_SwarmBenchSubsystem : public UGameInstanceSubsystem
 {
@@ -120,6 +121,7 @@ private:
 	bool bAutopilot = false;
 	int32 AutopilotSeed = 1;
 	float AutopilotRadius = 3000.f;
+	float AutopilotHold = 0.f;
 	TWeakObjectPtr<UVA_SwarmAutopilotComponent> Autopilot;
 
 	TArray<FRow> Rows;

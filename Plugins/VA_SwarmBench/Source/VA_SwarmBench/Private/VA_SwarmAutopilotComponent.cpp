@@ -31,10 +31,11 @@ UVA_SwarmAutopilotComponent::UVA_SwarmAutopilotComponent()
 	PrimaryComponentTick.bCanEverTick = true;
 }
 
-void UVA_SwarmAutopilotComponent::Configure(int32 Seed, float InRadius)
+void UVA_SwarmAutopilotComponent::Configure(int32 Seed, float InRadius, float InHoldSeconds)
 {
 	Random.Initialize(Seed);
 	Radius = InRadius;
+	HoldSeconds = InHoldSeconds;
 }
 
 void UVA_SwarmAutopilotComponent::BeginPlay()
@@ -66,24 +67,32 @@ void UVA_SwarmAutopilotComponent::TickComponent(float DeltaTime, ELevelTick Tick
 
 	const double Now = GetWorld()->GetTimeSeconds();
 	const FVector2D Location(Pawn->GetActorLocation());
-	if (WaypointTime < 0.0 || FVector2D::DistSquared(Location, Waypoint) < VA_SwarmAutopilot::ReachedSquared
-		|| Now - WaypointTime > VA_SwarmAutopilot::WaypointSeconds)
+	const bool bReached = FVector2D::DistSquared(Location, Waypoint) < VA_SwarmAutopilot::ReachedSquared;
+	if (bReached && HoldSeconds > 0.f && WaypointTime >= 0.0 && HoldUntil < WaypointTime)
+	{
+		HoldUntil = Now + HoldSeconds;
+	}
+	const bool bHolding = Now < HoldUntil;
+	if (!bHolding && (WaypointTime < 0.0 || bReached || Now - WaypointTime > VA_SwarmAutopilot::WaypointSeconds))
 	{
 		const FVector2D Offset(Random.FRandRange(-1.f, 1.f), Random.FRandRange(-1.f, 1.f));
 		Waypoint = Offset.GetSafeNormal() * Random.FRandRange(0.f, Radius);
 		WaypointTime = Now;
 	}
 
-	// The controller reads stick X as world Y and stick Y as world X
-	const FVector2D Direction = (Waypoint - Location).GetSafeNormal();
-	const FInputActionValue Stick(FVector2D(Direction.Y, Direction.X));
-	if (MoveAction)
+	// The controller reads stick X as world Y and stick Y as world X. While it stands, it keeps the aim it walked in with.
+	if (!bHolding)
 	{
-		Input->InjectInputForAction(MoveAction, Stick, {}, {});
+		const FVector2D Direction = (Waypoint - Location).GetSafeNormal();
+		AimStick = FVector2D(Direction.Y, Direction.X);
+		if (MoveAction)
+		{
+			Input->InjectInputForAction(MoveAction, FInputActionValue(AimStick), {}, {});
+		}
 	}
 	if (AimAction)
 	{
-		Input->InjectInputForAction(AimAction, Stick, {}, {});
+		Input->InjectInputForAction(AimAction, FInputActionValue(AimStick), {}, {});
 	}
 
 	if (Now >= NextAttackTime)
@@ -96,7 +105,7 @@ void UVA_SwarmAutopilotComponent::TickComponent(float DeltaTime, ELevelTick Tick
 		ComboStep = (ComboStep + 1) % 4;
 		NextAttackTime = Now + (ComboStep == 0 ? VA_SwarmAutopilot::ComboGap : VA_SwarmAutopilot::LightGap);
 	}
-	if (Now >= NextDashTime)
+	if (Now >= NextDashTime && !bHolding)
 	{
 		if (DashAction && NextDashTime > 0.0)
 		{
